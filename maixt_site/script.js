@@ -24,13 +24,12 @@ function cardMarkup(item, index, isVideo=false) {
 }
 
 gallery.innerHTML = cards.map((x,i)=>cardMarkup(x,i,false)).join('');
-const fallbackVideos = cards.filter(x=>x.video);
-videos.innerHTML = fallbackVideos.map((x,i)=>cardMarkup(x,i,true)).join('');
+videos.innerHTML = '';
 
 async function loadLatestVideos() {
   if (!videoStatus) return;
   try {
-    const response = await fetch('/.netlify/functions/youtube-videos', { cache: 'no-store' });
+    const response = await fetch('/api/youtube-videos', { cache: 'no-store' });
     if (!response.ok) throw new Error('YouTube feed unavailable');
     const data = await response.json();
     if (!Array.isArray(data.videos) || data.videos.length === 0) {
