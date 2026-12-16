@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07152f">
+  <meta name="description" content="МАЙКСТ — игры, видео, стримы, превью и новости канала.">
+  <title>МАЙКСТ — хаос и игры</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#home"><span class="brand-mark">М</span><span>МАЙКСТ<small>ХАОС И ИГРЫ</small></span></a>
+  <button class="menu-toggle" id="menuToggle" aria-label="Открыть меню">☰</button>
+  <nav id="nav">
+    <a href="#gallery">Галерея</a><a href="#opinions">Мнения</a><a href="#videos">Видео</a>
+    <a href="#games">Игры</a><a href="#news">Новости</a><a href="#comment">Коммент</a>
+  </nav>
+</header>
+
+<main id="home">
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="dot"></span> ОФИЦИАЛЬНЫЙ САЙТ КАНАЛА</div>
+      <h1>ПРИВЕТ,<br><em>ЭТО МАЙКСТ!</em></h1>
+      <p>Игры, неожиданные моменты, странные эксперименты и много хаоса. Добро пожаловать на мой игровой уголок!</p>
+      <div class="hero-actions">
+        <a class="primary-btn" href="https://www.youtube.com/@%D0%94%D0%B0%D0%AD%D1%82%D0%BE%D0%9C%D0%B0%D0%B9%D0%BA%D1%81%D1%82" target="_blank" rel="noopener">Смотреть YouTube ↗</a>
+        <a class="secondary-btn" href="#gallery">Смотреть превью</a>
+      </div>
+      <div class="socials">
+        <a href="https://www.twitch.tv/maixttwitch" target="_blank" rel="noopener">TWITCH</a>
+        <a href="https://kick.com/maixtovich" target="_blank" rel="noopener">KICK</a>
+        <a href="https://discord.gg/ckJ9tQ3bgV" target="_blank" rel="noopener">DISCORD</a>
+      </div>
+    </div>
+    <div class="hero-art" aria-label="Синяя игровая графика">
+      <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+      <div class="hero-cube">M</div><div class="floating-tag tag-one">GAME ON</div><div class="floating-tag tag-two">МАЙКСТ</div>
+      <div class="hero-glow"></div>
+    </div>
+    <div class="hero-bottom"><span>МНОГО ИГР</span><span>МНОГО ЭМОЦИЙ</span><span>ОДИН МАЙКСТ</span></div>
+  </section>
+
+  <section class="section" id="gallery">
+    <div class="section-heading"><div><span class="eyebrow">МОИ РАБОТЫ</span><h2>Галерея <em>превью</em></h2></div><p>Обложки роликов и стримов. Нажми на картинку, чтобы рассмотреть её.</p></div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </section>
+
+  <section class="section opinions-section" id="opinions">
+    <div class="section-heading"><div><span class="eyebrow">ЧЕСТНОЕ МНЕНИЕ</span><h2>Мнения <em>об играх</em></h2></div><p>Мои впечатления, планы и игровые вердикты. Без притворства — всё по-майкстомальному.</p></div>
+    <div class="opinions-grid">
+      <article class="opinion-card"><span class="opinion-number">01 / МОЯ КЛАССИКА</span><h3>Minecraft</h3><p>Лучшая или, по крайней мере, одна из лучших игр, в которые я играл, и именно с неё начался мой канал!</p></article>
+      <article class="opinion-card"><span class="opinion-number">02 / В ПЛАНАХ</span><h3>Neighbors: Suburban Warfare</h3><p>Офигенный новый шутер, который я планирую стримить и снимать по нему видео.</p></article>
+      <article class="opinion-card"><span class="opinion-number">03 / НУЖНО ВИДЕО</span><h3>The Stanley Parable</h3><p>Самая странная игра, в которую я играл. Думаю, она требует полноценного видео!</p></article>
+      <article class="opinion-card"><span class="opinion-number">04 / СКОРО НА КАНАЛЕ</span><h3>Contraband Police</h3><p>В скором времени буду снимать по ней видео и устраивать ментовской беспредел!</p></article>
+    </div>
+  </section>
+
+  <section class="section" id="videos">
+    <div class="section-heading"><div><span class="eyebrow">СМОТРИ И ЗАЛЕТАЙ</span><h2>Мои <em>видео</em></h2></div><a class="text-link" href="https://www.youtube.com/@%D0%94%D0%B0%D0%AD%D1%82%D0%BE%D0%9C%D0%B0%D0%B9%D0%BA%D1%81%D1%82" target="_blank" rel="noopener">Все видео на YouTube ↗</a></div>
+    <p class="video-status" id="videoStatus" role="status">Загружаю свежие видео с YouTube…</p>
+    <div class="video-grid" id="videoGrid"></div>
+  </section>
+
+  <section class="section games-section" id="games">
+    <span class="eyebrow">ВО ЧТО ИГРАЕМ</span><h2>Игры <em>Майкста</em></h2>
+    <div class="game-chips"><span>MINECRAFT</span><span>ROBLOX</span><span>ХОРРОРЫ</span><span>СИМУЛЯТОРЫ</span><span>СТРАННЫЕ ИГРЫ</span><span>И НЕ ТОЛЬКО</span></div>
+    <p class="muted">На канале нет одной единственной игры — здесь может появиться что угодно.</p>
+  </section>
+
+  <section class="section news-section" id="news">
+    <div class="section-heading"><div><span class="eyebrow">ЧТО НОВОГО?</span><h2>Новости <em>канала</em></h2></div></div>
+    <article class="news-card"><div class="news-date">МАЙКСТ • ОБНОВЛЕНИЯ</div><h3>Добро пожаловать на сайт!</h3><p>Это место, где собраны мои видео, превью, игровые впечатления и ссылки на площадки. Новые новости будут появляться здесь.</p></article>
+  </section>
+
+  <section class="section comment-section" id="comment">
+    <div><span class="eyebrow">ТВОЯ ОЧЕРЕДЬ</span><h2>Майкстомальный <em>коммент</em></h2><p class="section-lead">Оставь идею для следующего ролика, игры или просто напиши что-нибудь по-майкстомальному.</p></div>
+    <form class="comment-form" id="commentForm">
+      <label for="nickname">ТВОЙ НИК</label><input id="nickname" maxlength="40" placeholder="Например, игрок123" required>
+      <label for="commentText">ТВОЙ КОММЕНТ</label><textarea id="commentText" maxlength="500" rows="4" placeholder="Пиши сюда..." required></textarea>
+      <button class="primary-btn" type="submit">Подготовить комментарий ↗</button>
+      <p class="form-note">Кнопка откроет почтовое приложение с готовым текстом. Комментарий не публикуется автоматически.</p>
+    </form>
+  </section>
+</main>
+
+<footer><a class="brand" href="#home"><span class="brand-mark">М</span><span>МАЙКСТ<small>ХАОС И ИГРЫ</small></span></a><p>© МАЙКСТ • Играй, смотри, удивляйся.</p><a href="#home">Наверх ↑</a></footer>
+
+<div class="lightbox" id="lightbox" aria-hidden="true"><button class="lightbox-close" id="lightboxClose" aria-label="Закрыть">×</button><img id="lightboxImage" alt=""><p id="lightboxTitle"></p></div>
+<script src="content.js"></script><script src="script.js"></script>
+</body></html>
