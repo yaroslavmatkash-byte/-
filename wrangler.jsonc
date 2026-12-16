@@ -7,5 +7,11 @@
     "directory": "./maixt_site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "MAIXT_COMMENTS",
+      "id": "e112c60b1f974dcea0b732c43dd2b5ae"
+    }
+  ]
 }
