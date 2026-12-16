@@ -55,11 +55,52 @@ lightbox.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
 document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('nav').classList.toggle('open'));
 document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('nav').classList.remove('open')));
-document.getElementById('commentForm').addEventListener('submit',e=>{
+
+const commentForm = document.getElementById('commentForm');
+const formNote = commentForm.querySelector('.form-note');
+const submitButton = commentForm.querySelector('button[type="submit"]');
+
+commentForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const nick=document.getElementById('nickname').value.trim();
-  const msg=document.getElementById('commentText').value.trim();
-  const subject=encodeURIComponent('Майкстомальный коммент от '+nick);
-  const body=encodeURIComponent('Ник: '+nick+'\n\nКомментарий:\n'+msg);
-  window.location.href='mailto:?subject='+subject+'&body='+body;
+
+  const nickname = document.getElementById('nickname').value.trim();
+  const message = document.getElementById('commentText').value.trim();
+
+  if (nickname.length < 2 || message.length < 2) {
+    formNote.textContent = 'Укажи ник и комментарий (минимум 2 символа).';
+    return;
+  }
+
+  submitButton.disabled = true;
+  submitButton.textContent = 'ОТПРАВЛЯЕМ...';
+  formNote.textContent = 'Отправляем твой комментарий...';
+
+  try {
+    const response = await fetch('/api/comments', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ nickname, message })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Не удалось отправить комментарий');
+    }
+
+    commentForm.reset();
+    formNote.textContent = '✓ Комментарий успешно отправлен!';
+    
+    // Обновляем список комментариев, если он поддерживает это событие
+    window.dispatchEvent(new Event('comments-updated'));
+
+  } catch (error) {
+    formNote.textContent = 'Ошибка: ' + error.message;
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = 'ОТПРАВИТЬ КОММЕНТАРИЙ ↗';
+  }
 });
+
