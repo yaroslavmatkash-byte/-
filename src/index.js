@@ -90,8 +90,12 @@ export default {
     if (url.pathname === "/api/comments" && request.method === "POST") {
       try {
         const contentType = request.headers.get("content-type") || "";
+
         if (!contentType.includes("application/json")) {
-          return Response.json({ error: "Неверный формат данных" }, { status: 415 });
+          return Response.json(
+            { error: "Неверный формат данных" },
+            { status: 415 }
+          );
         }
 
         const body = await request.json();
@@ -123,10 +127,6 @@ export default {
           );
         }
 
-        await env.MAIXT_COMMENTS.put(rateKey, "1", {
-          expirationTtl: 15
-        });
-
         const comment = {
           nickname,
           message,
@@ -137,8 +137,13 @@ export default {
 
         await env.MAIXT_COMMENTS.put(key, JSON.stringify(comment));
 
+        await env.MAIXT_COMMENTS.put(rateKey, "1", {
+          expirationTtl: 15
+        });
+
         return Response.json({ success: true, comment });
-            } catch (error) {
+
+      } catch (error) {
         console.error("COMMENT ERROR:", error);
 
         return Response.json(
@@ -146,3 +151,8 @@ export default {
           { status: 500 }
         );
       }
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};
