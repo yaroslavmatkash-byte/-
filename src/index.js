@@ -138,14 +138,11 @@ export default {
         await env.MAIXT_COMMENTS.put(key, JSON.stringify(comment));
 
         return Response.json({ success: true, comment });
-      } catch (error) {
+            } catch (error) {
+        console.error("COMMENT ERROR:", error);
+
         return Response.json(
-          { error: "Не удалось отправить комментарий" },
+          { error: error.message || "Неизвестная ошибка" },
           { status: 500 }
         );
       }
-    }
-
-    return env.ASSETS.fetch(request);
-  }
-};
