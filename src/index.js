@@ -138,7 +138,7 @@ export default {
         await env.MAIXT_COMMENTS.put(key, JSON.stringify(comment));
 
         await env.MAIXT_COMMENTS.put(rateKey, "1", {
-          expirationTtl: 15
+          expirationTtl: 60
         });
 
         return Response.json({ success: true, comment });
