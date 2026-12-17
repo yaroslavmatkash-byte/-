@@ -8,15 +8,20 @@
 @media(max-width:620px){.opinions-grid{grid-template-columns:1fr}}
 
 .video-status{color:var(--muted);font-size:12px;line-height:1.6;margin:-8px 0 22px}.video-status:empty{display:none}
-
+html {
+  background: #061126;
+}
 
 body {
-  background-color: #0b1222;
+  margin: 0;
+  background-color: #061126;
   background-image: url("maixt-background.png");
   background-position: center top;
   background-size: 100% auto;
-  background-repeat: repeat-y;
+  background-repeat: no-repeat;
   background-attachment: scroll;
+  color: var(--text);
+  font-family: Manrope, Arial, sans-serif;
 }
 /* Кнопка фотогалереи */
 .photo-promo {
