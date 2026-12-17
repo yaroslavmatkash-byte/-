@@ -18,3 +18,88 @@ body {
   background-repeat: repeat-y;
   background-attachment: scroll;
 }
+/* Кнопка фотогалереи */
+.photo-promo {
+  text-align: center;
+  background: transparent;
+}
+
+.photo-promo h2 {
+  margin: 18px 0;
+}
+
+.photo-promo p {
+  color: var(--muted);
+  margin-bottom: 30px;
+}
+
+.photo-subscribe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 38px;
+  border-radius: 12px;
+  background: #e62117;
+  color: white;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 8px 25px #e6211733;
+  transition: .2s;
+}
+
+.photo-subscribe:hover {
+  background: #ff3025;
+  transform: translateY(-3px);
+}
+
+/* Страница фотографий */
+.photos-page {
+  padding: 75px 8vw;
+  min-height: 80vh;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.photo-item {
+  padding: 0;
+  border: 0;
+  background: #091a32;
+  overflow: hidden;
+  border-radius: 10px;
+  cursor: zoom-in;
+  aspect-ratio: 1;
+}
+
+.photo-item img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: .25s;
+}
+
+.photo-item:hover img {
+  transform: scale(1.04);
+}
+
+@media(max-width:620px) {
+  .photos-page {
+    padding: 45px 5vw;
+  }
+
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .photo-subscribe {
+    width: 100%;
+    padding: 18px;
+  }
+}
+
