@@ -1,5 +1,14 @@
+
 const cards = window.MAIXT_CONTENT || [];
 
+const gallery = document.getElementById('galleryGrid');
+const videos = document.getElementById('videoGrid');
+const videoStatus = document.getElementById('videoStatus');
+const lightbox = document.getElementById('lightbox');
+const lightboxImage = document.getElementById('lightboxImage');
+const lightboxTitle = document.getElementById('lightboxTitle');
+
+// Запрос с ограничением времени ожидания
 async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -14,113 +23,217 @@ async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   }
 }
 
-const gallery = document.getElementById('galleryGrid');
-const videos = document.getElementById('videoGrid');
-const videoStatus = document.getElementById('videoStatus');
-const lightbox = document.getElementById('lightbox');
-const lightboxImage = document.getElementById('lightboxImage');
-const lightboxTitle = document.getElementById('lightboxTitle');
-
+// Защита текста от HTML-вставок
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
   })[ch]);
 }
 
-function cardMarkup(item, index, isVideo=false) {
+// Создание карточки
+function cardMarkup(item, index, isVideo = false) {
   const title = escapeHTML(item.title || 'Новое видео');
   const image = escapeHTML(item.image || '');
   const video = escapeHTML(item.video || '#');
+
   const img = `<img src="${image}" alt="${title}" loading="lazy">`;
+
   if (isVideo) {
-    return `<article class="thumb-card video-card"><a class="thumb-button" href="${video}" target="_blank" rel="noopener" aria-label="Смотреть: ${title}">${img}<span class="play">▶</span></a><div class="thumb-meta"><h3>${title}</h3><span>СМОТРЕТЬ НА YOUTUBE ↗</span></div></article>`;
+    return `
+      <article class="thumb-card video-card">
+        <a class="thumb-button" href="${video}" target="_blank"
+           rel="noopener" aria-label="Смотреть: ${title}">
+          ${img}
+          <span class="play">▶</span>
+        </a>
+        <div class="thumb-meta">
+          <h3>${title}</h3>
+          <span>СМОТРЕТЬ НА YOUTUBE ↗</span>
+        </div>
+      </article>
+    `;
   }
-  return `<article class="thumb-card"><button class="thumb-button" type="button" data-image="${image}" data-title="${title}">${img}</button><div class="thumb-meta"><h3>${title}</h3><span>ПРЕВЬЮ МАЙКСТА</span></div></article>`;
+
+  return `
+    <article class="thumb-card">
+      <button class="thumb-button" type="button"
+              data-image="${image}" data-title="${title}">
+        ${img}
+      </button>
+      <div class="thumb-meta">
+        <h3>${title}</h3>
+        <span>ПРЕВЬЮ МАЙКСТА</span>
+      </div>
+    </article>
+  `;
 }
 
-gallery.innerHTML = cards.map((x,i)=>cardMarkup(x,i,false)).join('');
-videos.innerHTML = '';
+// Галерея
+if (gallery) {
+  gallery.innerHTML = cards.map((x, i) => cardMarkup(x, i)).join('');
+}
+
+// Видео
+if (videos) {
+  videos.innerHTML = '';
+}
 
 async function loadLatestVideos() {
-  if (!videoStatus) return;
-  try {
-    const response = await fetchWithTimeout('/api/youtube-videos', {
-  cache: 'no-store'
-}, 12000);
-    if (!response.ok) throw new Error('YouTube feed unavailable');
-    const data = await response.json();
-    if (!Array.isArray(data.videos) || data.videos.length === 0) {
-      videoStatus.textContent = 'Пока не удалось найти опубликованные видео. Загляни на YouTube!';
-      return;
-    }
-    videos.innerHTML = data.videos.map((item,i)=>cardMarkup(item,i,true)).join('');
-    videoStatus.textContent = 'Видео автоматически загружаются с YouTube · обновление примерно раз в 5 минут';
-  } catch (error) {
-    videoStatus.textContent = 'Не удалось обновить ленту автоматически. Ниже показаны сохранённые видео.';
-  }
-}
-loadLatestVideos();
+  if (!videoStatus || !videos) return;
 
-gallery.addEventListener('click', e => {
-  const b=e.target.closest('[data-image]'); if(!b)return;
-  lightboxImage.src=b.dataset.image; lightboxImage.alt=b.dataset.title; lightboxTitle.textContent=b.dataset.title;
-  lightbox.classList.add('open'); lightbox.setAttribute('aria-hidden','false');
-});
-function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');}
-document.getElementById('lightboxClose').addEventListener('click',closeLightbox);
-lightbox.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
-document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('nav').classList.toggle('open'));
-document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('nav').classList.remove('open')));
-
-const commentForm = document.getElementById('commentForm');
-const formNote = commentForm.querySelector('.form-note');
-const submitButton = commentForm.querySelector('button[type="submit"]');
-
-commentForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-
-  const nickname = document.getElementById('nickname').value.trim();
-  const message = document.getElementById('commentText').value.trim();
-
-  if (nickname.length < 2 || message.length < 2) {
-    formNote.textContent = 'Укажи ник и комментарий (минимум 2 символа).';
-    return;
-  }
-
-  submitButton.disabled = true;
-  submitButton.textContent = 'ОТПРАВЛЯЕМ...';
-  formNote.textContent = 'Отправляем твой комментарий...';
+  videoStatus.textContent = 'Загружаю видео...';
 
   try {
-    const response = await fetchWithTimeout('/api/comments', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ nickname, message })
-});
-
-    const data = await response.json();
+    const response = await fetchWithTimeout(
+      '/api/youtube-videos',
+      { cache: 'no-store' },
+      12000
+    );
 
     if (!response.ok) {
-      throw new Error(data.error || 'Не удалось отправить комментарий');
+      throw new Error('Ошибка сервера: ' + response.status);
     }
 
-    commentForm.reset();
-    formNote.textContent = '✓ Комментарий успешно отправлен!';
-    
-    // Обновляем список комментариев, если он поддерживает это событие
-    window.dispatchEvent(new Event('comments-updated'));
+    const data = await response.json();
+
+    if (!Array.isArray(data.videos) || data.videos.length === 0) {
+      videoStatus.textContent =
+        'Пока не удалось найти опубликованные видео. Загляни на YouTube!';
+      return;
+    }
+
+    videos.innerHTML = data.videos
+      .map((item, i) => cardMarkup(item, i, true))
+      .join('');
+
+    videoStatus.textContent =
+      'Видео автоматически загружаются с YouTube · обновление примерно раз в 5 минут';
 
   } catch (error) {
-    formNote.textContent = 'Ошибка: ' + error.message;
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = 'ОТПРАВИТЬ КОММЕНТАРИЙ ↗';
+    console.error('Ошибка загрузки видео:', error);
+
+    videoStatus.textContent =
+      error.name === 'AbortError'
+        ? 'Сервер долго отвечает. Попробуй обновить страницу.'
+        : 'Не удалось загрузить видео. Попробуй обновить страницу.';
   }
+}
+
+loadLatestVideos();
+
+// Лайтбокс
+if (gallery && lightbox && lightboxImage && lightboxTitle) {
+  gallery.addEventListener('click', e => {
+    const b = e.target.closest('[data-image]');
+    if (!b) return;
+
+    lightboxImage.src = b.dataset.image;
+    lightboxImage.alt = b.dataset.title;
+    lightboxTitle.textContent = b.dataset.title;
+
+    lightbox.classList.add('open');
+    lightbox.setAttribute('aria-hidden', 'false');
+  });
+}
+
+function closeLightbox() {
+  if (!lightbox) return;
+
+  lightbox.classList.remove('open');
+  lightbox.setAttribute('aria-hidden', 'true');
+}
+
+document.getElementById('lightboxClose')
+  ?.addEventListener('click', closeLightbox);
+
+lightbox?.addEventListener('click', e => {
+  if (e.target === lightbox) closeLightbox();
 });
 
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeLightbox();
+});
+
+// Мобильное меню
+document.getElementById('menuToggle')
+  ?.addEventListener('click', () => {
+    document.getElementById('nav')?.classList.toggle('open');
+  });
+
+document.querySelectorAll('#nav a').forEach(a => {
+  a.addEventListener('click', () => {
+    document.getElementById('nav')?.classList.remove('open');
+  });
+});
+
+// Комментарии
+const commentForm = document.getElementById('commentForm');
+
+if (commentForm) {
+  const formNote = commentForm.querySelector('.form-note');
+  const submitButton = commentForm.querySelector('button[type="submit"]');
+
+  commentForm.addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const nickname = document.getElementById('nickname').value.trim();
+    const message = document.getElementById('commentText').value.trim();
+
+    if (nickname.length < 2 || message.length < 2) {
+      formNote.textContent =
+        'Укажи ник и комментарий (минимум 2 символа).';
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = 'ОТПРАВЛЯЕМ...';
+    formNote.textContent = 'Отправляем твой комментарий...';
+
+    try {
+      const response = await fetchWithTimeout(
+        '/api/comments',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ nickname, message })
+        },
+        12000
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Не удалось отправить комментарий');
+      }
+
+      commentForm.reset();
+
+      formNote.textContent = '✓ Комментарий успешно отправлен!';
+
+      window.dispatchEvent(new Event('comments-updated'));
+
+    } catch (error) {
+      console.error('Ошибка отправки комментария:', error);
+
+      formNote.textContent =
+        error.name === 'AbortError'
+          ? 'Сервер долго отвечает. Попробуй позже.'
+          : 'Ошибка: ' + error.message;
+
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = 'ОТПРАВИТЬ КОММЕНТАРИЙ ↗';
+    }
+  });
+}
+
+// История комментариев
 const commentsHistory = document.getElementById('commentsHistory');
 
 async function loadCommentsHistory() {
@@ -129,17 +242,24 @@ async function loadCommentsHistory() {
   commentsHistory.innerHTML = '<p>Загружаю комментарии...</p>';
 
   try {
-    const response = await fetch('/api/comments', {
-      cache: 'no-store'
-    });
+    const response = await fetchWithTimeout(
+      '/api/comments',
+      { cache: 'no-store' },
+      12000
+    );
 
-    if (!response.ok) throw new Error('Ошибка загрузки');
+    if (!response.ok) {
+      throw new Error('Ошибка сервера: ' + response.status);
+    }
 
     const data = await response.json();
-    const comments = Array.isArray(data.comments) ? data.comments : [];
+    const comments = Array.isArray(data.comments)
+      ? data.comments
+      : [];
 
     if (comments.length === 0) {
-      commentsHistory.innerHTML = '<p>Пока комментариев нет. Будь первым!</p>';
+      commentsHistory.innerHTML =
+        '<p>Пока комментариев нет. Будь первым!</p>';
       return;
     }
 
@@ -168,6 +288,8 @@ async function loadCommentsHistory() {
     }).join('');
 
   } catch (error) {
+    console.error('Ошибка загрузки комментариев:', error);
+
     commentsHistory.innerHTML =
       '<p>Не удалось загрузить комментарии. Попробуй обновить страницу.</p>';
   }
@@ -176,4 +298,3 @@ async function loadCommentsHistory() {
 loadCommentsHistory();
 
 window.addEventListener('comments-updated', loadCommentsHistory);
-
