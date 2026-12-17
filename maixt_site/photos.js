@@ -8,7 +8,6 @@ const photos = [
   { src: "assets/контробанд полис превью на будующее.png", caption: "Contraband Police" },
   { src: "assets/контробанд полис.png", caption: "Contraband Police" },
   { src: "assets/КРИНЖ канал майкста пнг.png", caption: "Кринж канала" },
-  { src: "assets/Кубический мир Minecraft #1.png", caption: "Кубический мир" },
   { src: "assets/лама хоррор.png", caption: "Лама хоррор" },
   { src: "assets/майкст шок голова.png", caption: "Шок Майкста" },
   { src: "assets/микки маус хоррор.png", caption: "Микки Маус хоррор" },
