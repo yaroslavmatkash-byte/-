@@ -93,13 +93,13 @@ commentForm.addEventListener('submit', async (e) => {
   formNote.textContent = 'Отправляем твой комментарий...';
 
   try {
-    const response = await fetch('/api/comments', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ nickname, message })
-    });
+    const response = await fetchWithTimeout('/api/comments', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ nickname, message })
+});
 
     const data = await response.json();
 
