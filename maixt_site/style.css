@@ -8,3 +8,17 @@
 @media(max-width:620px){.opinions-grid{grid-template-columns:1fr}}
 
 .video-status{color:var(--muted);font-size:12px;line-height:1.6;margin:-8px 0 22px}.video-status:empty{display:none}
+
+body {
+  background-color: #0b1222;
+  background-image:
+    linear-gradient(
+      rgba(7, 13, 27, 0.25),
+      rgba(7, 13, 27, 0.25)
+    ),
+    url("maixt-background.png");
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
