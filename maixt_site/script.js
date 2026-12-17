@@ -44,7 +44,9 @@ videos.innerHTML = '';
 async function loadLatestVideos() {
   if (!videoStatus) return;
   try {
-    const response = await fetch('/api/youtube-videos', { cache: 'no-store' });
+    const response = await fetchWithTimeout('/api/youtube-videos', {
+  cache: 'no-store'
+}, 12000);
     if (!response.ok) throw new Error('YouTube feed unavailable');
     const data = await response.json();
     if (!Array.isArray(data.videos) || data.videos.length === 0) {
