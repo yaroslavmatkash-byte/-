@@ -104,3 +104,59 @@ commentForm.addEventListener('submit', async (e) => {
   }
 });
 
+const commentsHistory = document.getElementById('commentsHistory');
+
+async function loadCommentsHistory() {
+  if (!commentsHistory) return;
+
+  commentsHistory.innerHTML = '<p>Загружаю комментарии...</p>';
+
+  try {
+    const response = await fetch('/api/comments', {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) throw new Error('Ошибка загрузки');
+
+    const data = await response.json();
+    const comments = Array.isArray(data.comments) ? data.comments : [];
+
+    if (comments.length === 0) {
+      commentsHistory.innerHTML = '<p>Пока комментариев нет. Будь первым!</p>';
+      return;
+    }
+
+    commentsHistory.innerHTML = comments.map(comment => {
+      const nickname = escapeHTML(comment.nickname || 'Аноним');
+      const message = escapeHTML(comment.message || '');
+      const date = new Date(comment.createdAt);
+
+      const formattedDate = Number.isNaN(date.getTime())
+        ? ''
+        : date.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+
+      return `
+        <article class="opinion-card">
+          <h3>${nickname}</h3>
+          <p>${message}</p>
+          <span class="opinion-number">${formattedDate}</span>
+        </article>
+      `;
+    }).join('');
+
+  } catch (error) {
+    commentsHistory.innerHTML =
+      '<p>Не удалось загрузить комментарии. Попробуй обновить страницу.</p>';
+  }
+}
+
+loadCommentsHistory();
+
+window.addEventListener('comments-updated', loadCommentsHistory);
+
