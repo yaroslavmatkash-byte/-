@@ -103,3 +103,24 @@ body {
   }
 }
 
+/* Чередование двух фонов МАЙКСТА */
+
+/* Первый фон */
+.hero,
+.games-section,
+.comment-section {
+  background-image: url("maixt-background.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* Второй фон */
+.split-section,
+.opinions-section {
+  background-image: url("assets/background2.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
