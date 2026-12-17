@@ -863,3 +863,151 @@ footer p, footer > a:last-child {
     padding: 18px;
   }
 }
+
+/* СОЦИАЛЬНЫЕ СЕТИ */
+
+.socials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 470px;
+  margin-top: 30px;
+}
+
+.social-btn {
+  min-height: 67px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.13);
+  background: rgba(255,255,255,.045);
+  transition: .25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.social-btn:hover {
+  transform: translateY(-4px);
+}
+
+.social-icon {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 21px;
+  font-weight: 900;
+  color: white;
+}
+
+.social-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.social-info strong {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: white;
+}
+
+.social-info small {
+  font-size: 10px;
+  color: #a9bad5;
+}
+
+.social-arrow {
+  margin-left: auto;
+  align-self: flex-start;
+  font-size: 14px;
+  color: #a9bad5;
+  transition: .2s;
+}
+
+.social-btn:hover .social-arrow {
+  transform: translate(3px,-3px);
+  color: white;
+}
+
+/* TWITCH */
+
+.social-btn.twitch:hover {
+  background: #9146ff20;
+  border-color: #9146ff;
+  box-shadow: 0 8px 25px #9146ff25;
+}
+
+.twitch .social-icon {
+  background: #9146ff;
+}
+
+/* KICK */
+
+.social-btn.kick:hover {
+  background: #53fc1815;
+  border-color: #53fc18;
+  box-shadow: 0 8px 25px #53fc1820;
+}
+
+.kick .social-icon {
+  background: #53fc18;
+  color: #071126;
+}
+
+/* DISCORD */
+
+.social-btn.discord:hover {
+  background: #5865f220;
+  border-color: #5865f2;
+  box-shadow: 0 8px 25px #5865f225;
+}
+
+.discord .social-icon {
+  background: #5865f2;
+}
+
+/* YOUTUBE */
+
+.social-btn.youtube:hover {
+  background: #ff003320;
+  border-color: #ff0033;
+  box-shadow: 0 8px 25px #ff003325;
+}
+
+.youtube .social-icon {
+  background: #ff0033;
+}
+
+/* МОБИЛЬНАЯ ВЕРСИЯ */
+
+@media(max-width:620px) {
+  .socials {
+    max-width: 100%;
+    gap: 9px;
+  }
+
+  .social-btn {
+    padding: 9px;
+    gap: 8px;
+    min-height: 62px;
+  }
+
+  .social-icon {
+    width: 33px;
+    height: 33px;
+    font-size: 17px;
+  }
+
+  .social-info strong {
+    font-size: 9px;
+  }
+
+  .social-info small {
+    font-size: 9px;
+  }
+}
