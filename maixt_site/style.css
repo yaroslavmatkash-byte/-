@@ -1138,3 +1138,45 @@ footer p, footer > a:last-child {
     font-size: 6px;
   }
 }
+
+/* ПУБЛИКАЦИИ В РАЗДЕЛЕ МНЕНИЙ */
+
+.opinion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opinion-video-link {
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.opinion-video-link img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: transform .25s ease;
+}
+
+.opinion-video-link:hover img {
+  transform: scale(1.04);
+}
+
+.opinion-description {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
+.opinion-date {
+  color: #91a5c5;
+  font-size: 13px;
+}
+
+.opinion-watch {
+  color: #ff4545;
+  font-weight: 800;
+  margin-top: auto;
+}
