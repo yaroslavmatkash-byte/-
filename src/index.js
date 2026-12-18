@@ -217,9 +217,21 @@ async function generateOpinion(env, video) {
       max_tokens: 500
     });
 
-    let text = response?.response || JSON.stringify(response);
+    // Новый формат ответа
+    let text = "";
+    if (response?.response) {
+      text = response.response;
+    } else if (response?.choices?.[0]?.message?.content) {
+      text = response.choices[0].message.content;
+    } else {
+      text = JSON.stringify(response);
+    }
+
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return null;
+    if (!jsonMatch) {
+      console.log("AI text:", text);
+      return null;
+    }
 
     const parsed = JSON.parse(jsonMatch[0]);
 
