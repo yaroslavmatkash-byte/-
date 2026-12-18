@@ -2,90 +2,53 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // ===================== DEBUG OPINIONS =====================
+    // ===================== OPINIONS =====================
     if (url.pathname === "/api/opinions" && request.method === "GET") {
       try {
-        const videos = await getLatestVideos();
+        // Сначала пробуем обработать новые видео
+        await processNewVideos(env);
 
-        const debug = {
-          videosFound: videos.length,
-          videos: videos.map(v => ({
-            title: v.title,
-            descriptionLength: (v.description || "").length,
-            descriptionPreview: (v.description || "").slice(0, 120),
-            published: v.published
-          })),
-          existingOpinions: []
-        };
-
-        // Смотрим, что уже есть в KV
         const list = await env.MAIXT_OPINIONS.list({ prefix: "game:" });
+        const games = [];
+
         for (const key of list.keys) {
           const data = await env.MAIXT_OPINIONS.get(key.name, "json");
           if (data) {
-            debug.existingOpinions.push({
+            games.push({
               game: data.game,
-              slug: data.slug,
-              title: data.videoTitle
+              title: data.videoTitle,
+              image: data.image,
+              published: data.published,
+              slug: data.slug
             });
           }
         }
 
-        // Пробуем обработать одно видео
-        let processResult = null;
-        for (const video of videos) {
-          if (!video.description || video.description.length < 30) continue;
+        games.sort((a, b) => new Date(b.published) - new Date(a.published));
 
-          const gameName = extractGameName(video.title);
-          const slug = makeSlug(gameName);
-          const key = "game:" + slug;
-
-          const existing = await env.MAIXT_OPINIONS.get(key, "json");
-          if (existing) {
-            processResult = { skipped: true, reason: "уже есть", game: gameName };
-            break;
-          }
-
-          // Пробуем сгенерировать
-          const opinion = await generateOpinion(env, video);
-          
-          if (!opinion) {
-            processResult = { error: "AI не смог сгенерировать мнение", game: gameName };
-            break;
-          }
-
-          const data = {
-            game: gameName,
-            slug,
-            videoTitle: video.title,
-            videoUrl: video.video,
-            image: video.image,
-            published: video.published,
-            description: video.description.slice(0, 400),
-            liked: opinion.liked,
-            disliked: opinion.disliked,
-            summary: opinion.summary,
-            updatedAt: new Date().toISOString()
-          };
-
-          await env.MAIXT_OPINIONS.put(key, JSON.stringify(data));
-          processResult = { success: true, game: gameName, slug };
-          break;
-        }
-
-        debug.processResult = processResult;
-
-        return Response.json(debug, { status: 200 });
-
+        return Response.json({ games });
       } catch (error) {
-        return Response.json({
-          error: error.message,
-          stack: error.stack
-        }, { status: 500 });
+        return Response.json({ games: [], error: error.message }, { status: 500 });
       }
     }
 
-    // Остальные эндпоинты оставляем рабочими
+    // Одно мнение
+    if (url.pathname.startsWith("/api/opinions/") && request.method === "GET") {
+      try {
+        const slug = decodeURIComponent(url.pathname.replace("/api/opinions/", "")).toLowerCase();
+        const data = await env.MAIXT_OPINIONS.get("game:" + slug, "json");
+
+        if (!data) {
+          return Response.json({ error: "Мнение не найдено" }, { status: 404 });
+        }
+
+        return Response.json(data);
+      } catch (error) {
+        return Response.json({ error: error.message }, { status: 500 });
+      }
+    }
+
+    // ===================== YOUTUBE =====================
     if (url.pathname === "/api/youtube-videos") {
       try {
         const videos = await getLatestVideos();
@@ -95,6 +58,7 @@ export default {
       }
     }
 
+    // ===================== COMMENTS =====================
     if (url.pathname === "/api/comments" && request.method === "GET") {
       try {
         const result = await env.MAIXT_COMMENTS.list({ prefix: "comment:", limit: 100 });
@@ -109,7 +73,6 @@ export default {
     }
 
     if (url.pathname === "/api/comments" && request.method === "POST") {
-      // оставляем старый код комментариев как был
       try {
         const body = await request.json();
         const nickname = String(body.nickname || "").trim().slice(0, 24);
@@ -169,17 +132,15 @@ async function getLatestVideos() {
 
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
 
-  return entries.slice(0, 10).map(entry => {
+  return entries.slice(0, 12).map(entry => {
     const content = entry[1];
     const id = content.match(/<yt:videoId>(.*?)<\/yt:videoId>/)?.[1];
     const title = content.match(/<title>([\s\S]*?)<\/title>/)?.[1];
     const published = content.match(/<published>(.*?)<\/published>/)?.[1];
-    
-    // Пробуем разные варианты описания
+
     let description =
       content.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ||
       content.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ||
-      content.match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] ||
       "";
 
     if (!id) return null;
@@ -197,10 +158,18 @@ async function getLatestVideos() {
 
 function extractGameName(title) {
   const clean = title.replace(/\[.*?\]|\(.*?\)/g, "").trim();
-  const parts = clean.split(/[-–—|•·:]/);
+  const parts = clean.split(/[-–—|•·➜🢀]/);
   let name = parts[0].trim();
-  const words = name.split(/\s+/);
+
+  // Убираем лишние слова типа "РУССКАЯ ОЗВУЧКА", "СТРИМ" и т.д.
+  name = name
+    .replace(/РУССКАЯ ОЗВУЧКА|РУССКАЯ ОЗВУЧКА!|АНИМАЦИЯ|СТРИМ|ГОНЯЮ|ПРОХОЖДЕНИЕ/gi, "")
+    .trim();
+
+  const words = name.split(/\s+/).filter(Boolean);
   if (words.length > 5) name = words.slice(0, 4).join(" ");
+  if (words.length === 0) name = title.split(/\s+/).slice(0, 3).join(" ");
+
   return name || "Неизвестная игра";
 }
 
@@ -210,43 +179,110 @@ function makeSlug(name) {
     .replace(/[^a-zа-яё0-9\s]/gi, "")
     .trim()
     .replace(/\s+/g, "-")
-    .slice(0, 60);
+    .slice(0, 60) || "unknown";
 }
 
 async function generateOpinion(env, video) {
-  const prompt = `Ты — Майкст, русский ютубер. На основе описания видео напиши мнение об игре от первого лица.
+  const prompt = `Ты — Майкст, русский ютубер, который снимает летсплеи.
 
-Ответь ТОЛЬКО в формате JSON:
+На основе описания видео ниже напиши короткое мнение об игре от первого лица.
+
+Ответь СТРОГО в формате JSON (без пояснений, без markdown):
 {
-  "liked": ["что понравилось"],
+  "liked": ["что понравилось 1", "что понравилось 2"],
   "disliked": ["что не понравилось"],
   "summary": "общее впечатление в 2-3 предложениях"
 }
 
-Название: ${video.title}
-Описание: ${video.description.slice(0, 1200)}`;
+Название видео: ${video.title}
+Описание: ${video.description.slice(0, 1000)}`;
 
   try {
     const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
       messages: [
-        { role: "system", content: "Отвечай только валидным JSON без лишнего текста." },
-        { role: "user", content: prompt }
+        {
+          role: "system",
+          content: "Ты отвечаешь только валидным JSON. Никакого текста до или после JSON."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
       ],
-      max_tokens: 700
+      max_tokens: 600,
+      temperature: 0.6
     });
 
-    let text = response.response || "";
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return null;
+    let text = "";
+    if (typeof response === "string") {
+      text = response;
+    } else if (response.response) {
+      text = response.response;
+    } else if (response.result?.response) {
+      text = response.result.response;
+    } else {
+      text = JSON.stringify(response);
+    }
+
+    // Ищем JSON в ответе
+    const jsonMatch = text.match(/\{[\s\S]*?\}/);
+    if (!jsonMatch) {
+      console.log("AI raw response:", text);
+      return null;
+    }
 
     const parsed = JSON.parse(jsonMatch[0]);
+
     return {
-      liked: Array.isArray(parsed.liked) ? parsed.liked : [],
-      disliked: Array.isArray(parsed.disliked) ? parsed.disliked : [],
-      summary: parsed.summary || ""
+      liked: Array.isArray(parsed.liked) ? parsed.liked.slice(0, 4) : ["Понравилось общее настроение"],
+      disliked: Array.isArray(parsed.disliked) ? parsed.disliked.slice(0, 3) : [],
+      summary: parsed.summary || "Интересный ролик, стоит посмотреть."
     };
   } catch (err) {
-    console.error("AI ERROR:", err);
+    console.error("AI ERROR:", err.message || err);
     return null;
+  }
+}
+
+async function processNewVideos(env) {
+  const videos = await getLatestVideos();
+  let processed = 0;
+
+  for (const video of videos) {
+    if (processed >= 3) break; // за один раз обрабатываем максимум 3
+
+    if (!video.description || video.description.length < 40) continue;
+
+    const gameName = extractGameName(video.title);
+    const slug = makeSlug(gameName);
+    if (!slug) continue;
+
+    const key = "game:" + slug;
+    const existing = await env.MAIXT_OPINIONS.get(key, "json");
+
+    // Если мнение уже есть и оно новее или такое же — пропускаем
+    if (existing && new Date(existing.published) >= new Date(video.published)) {
+      continue;
+    }
+
+    const opinion = await generateOpinion(env, video);
+    if (!opinion) continue;
+
+    const data = {
+      game: gameName,
+      slug,
+      videoTitle: video.title,
+      videoUrl: video.video,
+      image: video.image,
+      published: video.published,
+      description: video.description.slice(0, 400),
+      liked: opinion.liked,
+      disliked: opinion.disliked,
+      summary: opinion.summary,
+      updatedAt: new Date().toISOString()
+    };
+
+    await env.MAIXT_OPINIONS.put(key, JSON.stringify(data));
+    processed++;
   }
 }
