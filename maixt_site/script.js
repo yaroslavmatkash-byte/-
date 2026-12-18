@@ -298,3 +298,86 @@ async function loadCommentsHistory() {
 loadCommentsHistory();
 
 window.addEventListener('comments-updated', loadCommentsHistory);
+
+// АВТОМАТИЧЕСКИЕ ПУБЛИКАЦИИ
+
+async function loadGameOpinions() {
+  const grid = document.getElementById("opinionsGrid");
+  const status = document.getElementById("opinionsStatus");
+
+  if (!grid || !status) return;
+
+  try {
+    const response = await fetch("/api/youtube-videos");
+    if (!response.ok) throw new Error("Ошибка загрузки");
+
+    const data = await response.json();
+    const videos = data.videos || [];
+
+    grid.replaceChildren();
+
+    if (!videos.length) {
+      status.textContent = "Пока нет опубликованных видео.";
+      return;
+    }
+
+    status.textContent = "";
+
+    videos.forEach(video => {
+      const card = document.createElement("article");
+      card.className = "opinion-card";
+
+      const date = video.publishedAt
+        ? new Date(video.publishedAt).toLocaleDateString("ru-RU")
+        : "";
+
+      const description = (video.description || "")
+        .split(/\r?\n/)
+        .slice(0, 4)
+        .join("\n");
+
+      const link = document.createElement("a");
+      link.href = video.video;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "opinion-video-link";
+
+      if (video.image) {
+        const image = document.createElement("img");
+        image.src = video.image;
+        image.alt = video.title || "Обложка видео";
+        image.loading = "lazy";
+        link.appendChild(image);
+      }
+
+      const number = document.createElement("span");
+      number.className = "opinion-number";
+      number.textContent = "▶ ОПУБЛИКОВАНО";
+
+      const title = document.createElement("h3");
+      title.textContent = video.title || "Без названия";
+
+      const text = document.createElement("p");
+      text.className = "opinion-description";
+      text.textContent = description || "Описание отсутствует.";
+
+      const published = document.createElement("span");
+      published.className = "opinion-date";
+      published.textContent = date ? "Опубликовано: " + date : "";
+
+      const button = document.createElement("span");
+      button.className = "opinion-watch";
+      button.textContent = "СМОТРЕТЬ ВИДЕО ↗";
+
+      card.append(link, number, title, text, published, button);
+      grid.appendChild(card);
+    });
+
+  } catch (error) {
+    status.textContent = "Не удалось загрузить публикации.";
+    console.error(error);
+  }
+}
+
+loadGameOpinions();
+
