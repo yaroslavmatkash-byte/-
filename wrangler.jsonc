@@ -3,11 +3,17 @@
   "name": "yotubemaixt",
   "main": "src/index.js",
   "compatibility_date": "2026-12-16",
+
   "assets": {
     "directory": "./maixt_site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+
+  "ai": {
+    "binding": "AI"
+  },
+
   "kv_namespaces": [
     {
       "binding": "MAIXT_COMMENTS",
