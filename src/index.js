@@ -5,10 +5,19 @@ export default {
     const path = url.pathname;
     const method = request.method;
 
-    // ================= ADMIN AUTH =================
+    // ================= ADMIN LOGIN =================
 
     if (path === "/api/admin/login" && method === "POST") {
       try {
+        if (!env.ADMIN_PASSWORD) {
+          console.error("ADMIN_PASSWORD is missing");
+
+          return Response.json(
+            { error: "На сервере не настроен ADMIN_PASSWORD" },
+            { status: 500 }
+          );
+        }
+
         const body = await request.json();
         const password = String(body.password || "");
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -24,87 +33,9 @@ export default {
           );
         }
 
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-    const method = request.method;
-
-    // ================= ADMIN AUTH =================
-
-    if (path === "/api/admin/login" && method === "POST") {
-      try {
-        const body = await request.json();
-        const password = String(body.password || "");
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        const rateKey = "admin-login:" + ip;
-
-        const attempts =
-          await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
-
-        if (attempts.count >= 10) {
-          return Response.json(
-            { error: "Слишком много попыток. Попробуй позже." },
-            { status: 429 }
-          );
-        }
-
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-    const method = request.method;
-
-    // ================= ADMIN AUTH =================
-
-    if (path === "/api/admin/login" && method === "POST") {
-      try {
-        const body = await request.json();
-        const password = String(body.password || "");
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        const rateKey = "admin-login:" + ip;
-
-        const attempts =
-          await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
-
-        if (attempts.count >= 10) {
-          return Response.json(
-            { error: "Слишком много попыток. Попробуй позже." },
-            { status: 429 }
-          );
-        }
-
-console.log("ADMIN_PASSWORD exists:", !!env.ADMIN_PASSWORD);
-        console.error("ADMIN AUTH: secret is missing");
-  return Response.json(
-    { error: "На сервере не настроен ADMIN_PASSWORD" },
-    { status: 500 }
-  );
-}
-
-if (password !== env.ADMIN_PASSWORD) {
-  console.error("ADMIN AUTH: password mismatch");
-  await env.MAIXT_OPINIONS.put(
+        if (password !== env.ADMIN_PASSWORD) {
+          await env.MAIXT_OPINIONS.put(
             rateKey,
-            JSON.stringify({ count: attempts.count + 1 }),
-            { expirationTtl: 300 }
-          );
-
-          return Response.json(
-            { error: "Неверный пароль" },
-            { status: 401 }
-          );
-        }
-
-        await env.MAIXT_OPINIONS.delete(rateKey);
-
-        const token = await createSession(env);
-
-
-        const token = await createSession(env);
-
             JSON.stringify({ count: attempts.count + 1 }),
             { expirationTtl: 300 }
           );
@@ -123,14 +54,19 @@ if (password !== env.ADMIN_PASSWORD) {
           { success: true },
           {
             headers: {
-              "Set-Cookie": `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`
+              "Set-Cookie":
+                `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`,
+              "Cache-Control": "no-store"
             }
           }
         );
-      } catch {
+
+      } catch (error) {
+        console.error("LOGIN ERROR:", error);
+
         return Response.json(
           { error: "Ошибка входа" },
-          { status: 400 }
+          { status: 500 }
         );
       }
     }
@@ -142,7 +78,9 @@ if (password !== env.ADMIN_PASSWORD) {
         { success: true },
         {
           headers: {
-            "Set-Cookie": "maixt_admin=; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=0"
+            "Set-Cookie":
+              "maixt_admin=; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=0",
+            "Cache-Control": "no-store"
           }
         }
       );
@@ -156,12 +94,18 @@ if (password !== env.ADMIN_PASSWORD) {
       if (!authorized) {
         return Response.json(
           { error: "Требуется авторизация" },
-          { status: 401 }
+          {
+            status: 401,
+            headers: { "Cache-Control": "no-store" }
+          }
         );
       }
 
       if (path === "/api/admin/status" && method === "GET") {
-        return Response.json({ authenticated: true });
+        return Response.json(
+          { authenticated: true },
+          { headers: { "Cache-Control": "no-store" } }
+        );
       }
 
       // ================= SCAN YOUTUBE =================
@@ -169,10 +113,17 @@ if (password !== env.ADMIN_PASSWORD) {
       if (path === "/api/admin/scan" && method === "POST") {
         try {
           const videos = await getLatestVideos();
-          const results = { created: 0, skipped: 0, errors: 0 };
+
+          const results = {
+            created: 0,
+            skipped: 0,
+            errors: 0
+          };
 
           for (const video of videos.slice(0, 3)) {
-            const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
+            const seen = await env.MAIXT_OPINIONS.get(
+              "seen:" + video.id
+            );
 
             if (seen) {
               results.skipped++;
@@ -188,7 +139,11 @@ if (password !== env.ADMIN_PASSWORD) {
                 continue;
               }
 
-              const opinion = await generateOpinion(env, video, transcript);
+              const opinion = await generateOpinion(
+                env,
+                video,
+                transcript
+              );
 
               if (!opinion) {
                 results.errors++;
@@ -196,7 +151,6 @@ if (password !== env.ADMIN_PASSWORD) {
               }
 
               const id = crypto.randomUUID();
-
               const game = extractGameName(video.title);
 
               const draft = {
@@ -227,14 +181,21 @@ if (password !== env.ADMIN_PASSWORD) {
               );
 
               results.created++;
+
             } catch (error) {
               console.error("VIDEO ERROR:", video.id, error);
               results.errors++;
             }
           }
 
-          return Response.json({ success: true, results });
+          return Response.json({
+            success: true,
+            results
+          });
+
         } catch (error) {
+          console.error("SCAN ERROR:", error);
+
           return Response.json(
             { error: error.message },
             { status: 500 }
@@ -253,15 +214,21 @@ if (password !== env.ADMIN_PASSWORD) {
           const drafts = [];
 
           for (const key of list.keys) {
-            const data = await env.MAIXT_OPINIONS.get(key.name, "json");
+            const data = await env.MAIXT_OPINIONS.get(
+              key.name,
+              "json"
+            );
+
             if (data) drafts.push(data);
           }
 
           drafts.sort(
-            (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+            (a, b) =>
+              new Date(b.createdAt) - new Date(a.createdAt)
           );
 
           return Response.json({ drafts });
+
         } catch (error) {
           return Response.json(
             { error: error.message },
@@ -285,7 +252,11 @@ if (password !== env.ADMIN_PASSWORD) {
         }
 
         const key = "draft:" + id;
-        const draft = await env.MAIXT_OPINIONS.get(key, "json");
+
+        const draft = await env.MAIXT_OPINIONS.get(
+          key,
+          "json"
+        );
 
         if (!draft) {
           return Response.json(
@@ -318,8 +289,12 @@ if (password !== env.ADMIN_PASSWORD) {
               JSON.stringify(draft)
             );
 
-            return Response.json({ success: true, draft });
-          } catch {
+            return Response.json({
+              success: true,
+              draft
+            });
+
+          } catch (error) {
             return Response.json(
               { error: "Ошибка сохранения" },
               { status: 400 }
@@ -329,19 +304,36 @@ if (password !== env.ADMIN_PASSWORD) {
 
         if (method === "DELETE") {
           await env.MAIXT_OPINIONS.delete(key);
-          return Response.json({ success: true });
+
+          return Response.json({
+            success: true
+          });
         }
       }
 
       // ================= PUBLISH DRAFT =================
 
-      if (path.startsWith("/api/admin/publish/") && method === "POST") {
+      if (
+        path.startsWith("/api/admin/publish/") &&
+        method === "POST"
+      ) {
         const id = decodeURIComponent(
           path.slice("/api/admin/publish/".length)
         );
 
+        if (!/^[a-f0-9-]{36}$/i.test(id)) {
+          return Response.json(
+            { error: "Неверный ID" },
+            { status: 400 }
+          );
+        }
+
         const key = "draft:" + id;
-        const draft = await env.MAIXT_OPINIONS.get(key, "json");
+
+        const draft = await env.MAIXT_OPINIONS.get(
+          key,
+          "json"
+        );
 
         if (!draft) {
           return Response.json(
@@ -366,7 +358,15 @@ if (password !== env.ADMIN_PASSWORD) {
 
         await env.MAIXT_OPINIONS.delete(key);
 
-        return Response.json({ success: true, slug });
+        await env.MAIXT_OPINIONS.put(
+          "seen:" + draft.videoId,
+          "published"
+        );
+
+        return Response.json({
+          success: true,
+          slug
+        });
       }
 
       return Response.json(
@@ -386,9 +386,15 @@ if (password !== env.ADMIN_PASSWORD) {
         const games = [];
 
         for (const key of list.keys) {
-          const data = await env.MAIXT_OPINIONS.get(key.name, "json");
+          const data = await env.MAIXT_OPINIONS.get(
+            key.name,
+            "json"
+          );
 
-          if (data && (!data.status || data.status === "published")) {
+          if (
+            data &&
+            (!data.status || data.status === "published")
+          ) {
             games.push({
               game: data.game,
               title: data.videoTitle,
@@ -400,10 +406,12 @@ if (password !== env.ADMIN_PASSWORD) {
         }
 
         games.sort(
-          (a, b) => new Date(b.published) - new Date(a.published)
+          (a, b) =>
+            new Date(b.published) - new Date(a.published)
         );
 
         return Response.json({ games });
+
       } catch (error) {
         return Response.json(
           { games: [], error: error.message },
@@ -412,7 +420,10 @@ if (password !== env.ADMIN_PASSWORD) {
       }
     }
 
-    if (path.startsWith("/api/opinions/") && method === "GET") {
+    if (
+      path.startsWith("/api/opinions/") &&
+      method === "GET"
+    ) {
       try {
         const slug = decodeURIComponent(
           path.slice("/api/opinions/".length)
@@ -423,7 +434,10 @@ if (password !== env.ADMIN_PASSWORD) {
           "json"
         );
 
-        if (!data || (data.status && data.status !== "published")) {
+        if (
+          !data ||
+          (data.status && data.status !== "published")
+        ) {
           return Response.json(
             { error: "Мнение не найдено" },
             { status: 404 }
@@ -431,6 +445,7 @@ if (password !== env.ADMIN_PASSWORD) {
         }
 
         return Response.json(data);
+
       } catch (error) {
         return Response.json(
           { error: error.message },
@@ -460,6 +475,7 @@ if (password !== env.ADMIN_PASSWORD) {
           success: true,
           raw: response
         });
+
       } catch (error) {
         return Response.json({
           success: false,
@@ -473,7 +489,9 @@ if (password !== env.ADMIN_PASSWORD) {
     if (path === "/api/youtube-videos") {
       try {
         const videos = await getLatestVideos();
+
         return Response.json({ videos });
+
       } catch (error) {
         return Response.json(
           { videos: [], error: error.message },
@@ -482,7 +500,7 @@ if (password !== env.ADMIN_PASSWORD) {
       }
     }
 
-    // ================= COMMENTS =================
+    // ================= COMMENTS GET =================
 
     if (path === "/api/comments" && method === "GET") {
       try {
@@ -498,10 +516,12 @@ if (password !== env.ADMIN_PASSWORD) {
         );
 
         comments.sort(
-          (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+          (a, b) =>
+            new Date(b.createdAt) - new Date(a.createdAt)
         );
 
         return Response.json({ comments });
+
       } catch {
         return Response.json(
           { error: "Не удалось загрузить комментарии" },
@@ -509,6 +529,8 @@ if (password !== env.ADMIN_PASSWORD) {
         );
       }
     }
+
+    // ================= COMMENTS POST =================
 
     if (path === "/api/comments" && method === "POST") {
       try {
@@ -529,7 +551,9 @@ if (password !== env.ADMIN_PASSWORD) {
           );
         }
 
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const ip =
+          request.headers.get("CF-Connecting-IP") || "unknown";
+
         const rateKey = "rate:" + ip;
 
         if (await env.MAIXT_COMMENTS.get(rateKey)) {
@@ -545,7 +569,8 @@ if (password !== env.ADMIN_PASSWORD) {
           createdAt: new Date().toISOString()
         };
 
-        const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
+        const key =
+          "comment:" + Date.now() + ":" + crypto.randomUUID();
 
         await env.MAIXT_COMMENTS.put(
           key,
@@ -558,7 +583,11 @@ if (password !== env.ADMIN_PASSWORD) {
           { expirationTtl: 60 }
         );
 
-        return Response.json({ success: true, comment });
+        return Response.json({
+          success: true,
+          comment
+        });
+
       } catch (error) {
         return Response.json(
           { error: error.message },
@@ -567,27 +596,39 @@ if (password !== env.ADMIN_PASSWORD) {
       }
     }
 
+    // ================= STATIC ASSETS =================
+
     return env.ASSETS.fetch(request);
   }
 };
 
-// ================= SESSION HELPERS =================
+
+// ==================================================
+// SESSION HELPERS
+// ==================================================
 
 async function createSession(env) {
   const payload = btoa(JSON.stringify({
     exp: Date.now() + 12 * 60 * 60 * 1000
   }));
 
-  const signature = await sign(payload, env.ADMIN_PASSWORD);
+  const signature = await sign(
+    payload,
+    env.ADMIN_PASSWORD
+  );
 
   return payload + "." + signature;
 }
+
 
 async function sign(value, secret) {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
+    {
+      name: "HMAC",
+      hash: "SHA-256"
+    },
     false,
     ["sign"]
   );
@@ -599,26 +640,33 @@ async function sign(value, secret) {
   );
 
   return btoa(
-    String.fromCharCode(...new Uint8Array(signature))
+    String.fromCharCode(
+      ...new Uint8Array(signature)
+    )
   )
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
 
+
 async function checkSession(request, env) {
   try {
+    if (!env.ADMIN_PASSWORD) return false;
+
     const cookie = request.headers.get("Cookie") || "";
 
     const token = cookie.match(
       /(?:^|;\s*)maixt_admin=([^;]+)/
     )?.[1];
 
-    if (!token || !env.ADMIN_PASSWORD) return false;
+    if (!token) return false;
 
-    const [payload, signature] = token.split(".");
+    const parts = token.split(".");
 
-    if (!payload || !signature) return false;
+    if (parts.length !== 2) return false;
+
+    const [payload, signature] = parts;
 
     const expected = await sign(
       payload,
@@ -629,13 +677,18 @@ async function checkSession(request, env) {
 
     const data = JSON.parse(atob(payload));
 
-    return data.exp > Date.now();
-  } catch {
+    return Number(data.exp) > Date.now();
+
+  } catch (error) {
+    console.error("SESSION ERROR:", error);
     return false;
   }
 }
 
-// ================= YOUTUBE HELPERS =================
+
+// ==================================================
+// YOUTUBE HELPERS
+// ==================================================
 
 async function getLatestVideos() {
   const page = await fetch(
@@ -662,7 +715,8 @@ async function getLatestVideos() {
   }
 
   const feed = await fetch(
-    "https://www.youtube.com/feeds/videos.xml?channel_id=" + match[1]
+    "https://www.youtube.com/feeds/videos.xml?channel_id=" +
+    match[1]
   );
 
   if (!feed.ok) {
@@ -670,9 +724,6 @@ async function getLatestVideos() {
   }
 
   const xml = await feed.text();
-
-  const decode = value =>
-    decodeHtml((value || "").replace(/<[^>]*>/g, ""));
 
   const entries = [
     ...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)
@@ -697,7 +748,7 @@ async function getLatestVideos() {
 
     return {
       id,
-      title: decode(title || "Новое видео"),
+      title: decodeHtml(title || "Новое видео"),
       video: `https://www.youtube.com/watch?v=${id}`,
       image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
       published
@@ -705,7 +756,10 @@ async function getLatestVideos() {
   }).filter(Boolean);
 }
 
-// ================= YOUTUBE PLAYER RESPONSE =================
+
+// ==================================================
+// YOUTUBE PLAYER RESPONSE
+// ==================================================
 
 function extractPlayerResponse(html) {
   const marker = "ytInitialPlayerResponse";
@@ -745,7 +799,9 @@ function extractPlayerResponse(html) {
 
       if (depth === 0) {
         try {
-          return JSON.parse(html.slice(start, i + 1));
+          return JSON.parse(
+            html.slice(start, i + 1)
+          );
         } catch {
           return null;
         }
@@ -756,7 +812,10 @@ function extractPlayerResponse(html) {
   return null;
 }
 
-// ================= RUSSIAN TRANSCRIPT =================
+
+// ==================================================
+// RUSSIAN TRANSCRIPT
+// ==================================================
 
 async function getRussianTranscript(videoId) {
   const response = await fetch(
@@ -771,13 +830,18 @@ async function getRussianTranscript(videoId) {
   if (!response.ok) return null;
 
   const html = await response.text();
+
   const player = extractPlayerResponse(html);
 
   const tracks =
-    player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    player?.captions
+      ?.playerCaptionsTracklistRenderer
+      ?.captionTracks || [];
 
   const track = tracks.find(item =>
-    (item.languageCode || "").toLowerCase().startsWith("ru")
+    (item.languageCode || "")
+      .toLowerCase()
+      .startsWith("ru")
   );
 
   if (!track?.baseUrl) return null;
@@ -789,12 +853,16 @@ async function getRussianTranscript(videoId) {
   const xml = await captionsResponse.text();
 
   const matches = [
-    ...xml.matchAll(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/g)
+    ...xml.matchAll(
+      /<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/g
+    )
   ];
 
   const transcript = matches
     .map(item =>
-      decodeHtml(item[1].replace(/<[^>]*>/g, " "))
+      decodeHtml(
+        item[1].replace(/<[^>]*>/g, " ")
+      )
     )
     .join(" ")
     .replace(/\s+/g, " ")
@@ -803,7 +871,10 @@ async function getRussianTranscript(videoId) {
   return transcript || null;
 }
 
-// ================= AI =================
+
+// ==================================================
+// AI OPINION GENERATOR
+// ==================================================
 
 async function generateOpinion(env, video, transcript) {
   const prompt = `
@@ -834,7 +905,8 @@ ${transcript.slice(0, 12000)}
         messages: [
           {
             role: "system",
-            content: "Отвечай только валидным JSON. Не выдумывай факты."
+            content:
+              "Отвечай только валидным JSON. Не выдумывай факты."
           },
           {
             role: "user",
@@ -845,10 +917,14 @@ ${transcript.slice(0, 12000)}
       }
     );
 
-    const text = response?.response ||
-      response?.choices?.[0]?.message?.content || "";
+    const resultText =
+      response?.response ||
+      response?.choices?.[0]?.message?.content ||
+      "";
 
-    const match = text.match(/\{[\s\S]*\}/);
+    const match = resultText.match(
+      /\{[\s\S]*\}/
+    );
 
     if (!match) return null;
 
@@ -861,13 +937,17 @@ ${transcript.slice(0, 12000)}
         .trim()
         .slice(0, 3000)
     };
+
   } catch (error) {
     console.error("AI ERROR:", error);
     return null;
   }
 }
 
-// ================= GENERAL HELPERS =================
+
+// ==================================================
+// GENERAL HELPERS
+// ==================================================
 
 function cleanList(value, limit = 10) {
   if (!Array.isArray(value)) return [];
@@ -878,6 +958,7 @@ function cleanList(value, limit = 10) {
     .filter(Boolean)
     .slice(0, limit);
 }
+
 
 function decodeHtml(value) {
   return String(value || "")
@@ -893,6 +974,7 @@ function decodeHtml(value) {
       String.fromCodePoint(parseInt(code, 16))
     );
 }
+
 
 function extractGameName(title) {
   let name = title
@@ -913,6 +995,7 @@ function extractGameName(title) {
 
   return name || "Неизвестная игра";
 }
+
 
 function makeSlug(name) {
   return name
