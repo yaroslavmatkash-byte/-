@@ -19,5 +19,9 @@
       "binding": "MAIXT_OPINIONS",
       "id": "663bf90ce0ca4d4ea5b9eca496cf928e"
     }
-  ]
+  // ...
+  "vars": {
+    "ADMIN_PASSWORD": "ADMIN_PASSWORD"
+  },
+  // ...
 }
