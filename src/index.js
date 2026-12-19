@@ -675,136 +675,214 @@ function parseCaptionXml(xml) {
 
 // ================= AI OPINION =================
 
+
 async function generateOpinion(env, video, sourceText) {
+  const model = "@cf/meta/llama-3.1-8b-instruct-fast";
+
   const prompt = `
 Ты готовишь материал о видеоигре для сайта YouTube-автора Майкст.
 
-Используй предоставленный текст субтитров или описание видео.
-Текст может быть на английском языке.
+Определи игру по названию и материалу.
+Выдели только подтверждённые достоинства и недостатки.
+Напиши краткое описание игры на русском языке.
 
-Твоя задача:
-1. Определить игру по названию и содержанию.
-2. Выделить подтверждённые достоинства.
-3. Выделить подтверждённые недостатки.
-4. Написать краткое русскоязычное описание.
-
-ВАЖНО:
-- Пиши исключительно по-русски.
+Правила:
 - Не выдумывай факты.
 - Не приписывай автору личные впечатления.
-- Если достоинств или недостатков нет в источнике, оставляй массив пустым.
-- Не используй Markdown.
-- Верни только JSON.
+- Если информации недостаточно, используй пустые массивы.
+- Ответ ТОЛЬКО в формате JSON.
+- Никакого текста до или после JSON.
+- Все строки должны быть корректными JSON-строками.
+- Не используй переносы строк внутри строковых значений.
 
 Формат:
 {
   "liked": ["достоинство"],
   "disliked": ["недостаток"],
-  "summary": "Краткое описание игры"
+  "summary": "Описание игры"
 }
 
-Название ролика:
+Название видео:
 ${String(video.title || "").slice(0, 300)}
 
 Материал:
 ${String(sourceText || "").slice(0, 12000)}
 `;
 
-  const response = await env.AI.run(
-    "@cf/meta/llama-3.1-8b-instruct-fast",
-    {
+  async function askAI(userPrompt) {
+    const response = await env.AI.run(model, {
       messages: [
         {
           role: "system",
-          content: "Отвечай только валидным JSON. Пиши на русском. Не выдумывай факты."
+          content: "Ты создаёшь JSON для сайта. Отвечай только валидным JSON. Все значения на русском языке."
         },
         {
           role: "user",
-          content: prompt
+          content: userPrompt
         }
       ],
-      max_tokens: 1000
+      max_tokens: 1200
+    });
+
+    const text = extractAIText(response);
+
+    if (!text) {
+      throw new Error(
+        "ИИ вернул пустой или неизвестный формат: " +
+        JSON.stringify(response).slice(0, 500)
+      );
     }
-  );
 
-  const resultText =
-    response?.response ||
-    response?.choices?.[0]?.message?.content ||
-    "";
-
-  if (!resultText) {
-    throw new Error("Workers AI вернул пустой ответ: " +
-      JSON.stringify(response).slice(0, 1000));
+    return text;
   }
 
-  const cleaned = resultText
-    .replace(/```json/gi, "")
-    .replace(/```/g, "")
-    .trim();
+  function extractAIText(response) {
+    if (typeof response === "string") return response;
 
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
+    if (!response || typeof response !== "object") return "";
 
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error("ИИ не вернул JSON: " + cleaned.slice(0, 500));
+    if (Array.isArray(response)) {
+      return response.map(extractAIText).filter(Boolean).join("\n");
+    }
+
+    const candidates = [
+      response.response,
+      response.output_text,
+      response.text,
+      response.content,
+      response.choices?.[0]?.message?.content,
+      response.choices?.[0]?.text
+    ];
+
+    for (const candidate of candidates) {
+      if (typeof candidate === "string" && candidate.trim()) {
+        return candidate;
+      }
+
+      if (Array.isArray(candidate)) {
+        const text = candidate.map(item => {
+          if (typeof item === "string") return item;
+          return typeof item?.text === "string" ? item.text : "";
+        }).filter(Boolean).join("\n");
+
+        if (text) return text;
+      }
+    }
+
+    return "";
   }
 
-  let parsed;
+  function parseOpinion(text) {
+    let cleaned = String(text || "")
+      .replace(/```json/gi, "")
+      .replace(/```/g, "")
+      .trim();
+
+    const start = cleaned.indexOf("{");
+
+    if (start === -1) {
+      throw new Error("ИИ не вернул JSON");
+    }
+
+    // Находим конец JSON, не путая скобки внутри строк.
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+
+    for (let i = start; i < cleaned.length; i++) {
+      const char = cleaned[i];
+
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}") {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+
+    if (end === -1) {
+      throw new Error("ИИ вернул незакрытый JSON");
+    }
+
+    let json = cleaned.slice(start, end + 1);
+
+    // Исправляем распространённые ошибки форматирования.
+    json = json
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/[\u201C\u201D]/g, '"');
+
+    const parsed = JSON.parse(json);
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Ответ ИИ не является объектом");
+    }
+
+    if (typeof parsed.summary !== "string" || !parsed.summary.trim()) {
+      throw new Error("В ответе ИИ отсутствует описание игры");
+    }
+
+    return {
+      liked: cleanList(parsed.liked, 10),
+      disliked: cleanList(parsed.disliked, 10),
+      summary: parsed.summary.trim().slice(0, 3000)
+    };
+  }
+
+  // Первая попытка.
+  const firstResponse = await askAI(prompt);
 
   try {
-    parsed = JSON.parse(cleaned.slice(start, end + 1));
-  } catch (error) {
-    throw new Error("Ошибка JSON от ИИ: " + error.message);
+    return parseOpinion(firstResponse);
+  } catch (firstError) {
+    console.warn(
+      "AI JSON ERROR, RETRYING:",
+      video.id,
+      firstError.message
+    );
+
+    // Вторая попытка: просим ИИ исправить собственный JSON.
+    const retryPrompt = `
+Исправь следующий ответ в соответствии с форматом JSON.
+
+Верни исключительно валидный JSON.
+Не добавляй пояснений, Markdown или текста вокруг JSON.
+Обязательно сохрани смысл информации.
+Если данных нет, используй пустые массивы.
+
+Формат:
+{
+  "liked": [],
+  "disliked": [],
+  "summary": "Описание игры"
+}
+
+Ошибочный ответ:
+${firstResponse.slice(0, 5000)}
+`;
+
+    const secondResponse = await askAI(retryPrompt);
+
+    try {
+      return parseOpinion(secondResponse);
+    } catch (secondError) {
+      throw new Error(
+        "ИИ дважды вернул неправильный JSON. Первая ошибка: " +
+        firstError.message +
+        ". Вторая ошибка: " +
+        secondError.message
+      );
+    }
   }
-
-  if (!parsed.summary || typeof parsed.summary !== "string") {
-    throw new Error("В ответе ИИ отсутствует summary");
-  }
-
-  return {
-    liked: cleanList(parsed.liked, 10),
-    disliked: cleanList(parsed.disliked, 10),
-    summary: parsed.summary.trim().slice(0, 3000)
-  };
 }
 
-function cleanList(value, limit = 10) {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter(item => typeof item === "string")
-    .map(item => item.trim().slice(0, 300))
-    .filter(Boolean)
-    .slice(0, limit);
-}
-
-function decodeHtml(value) {
-  return String(value || "")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;|&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
-}
-
-function extractGameName(title) {
-  let name = title
-    .replace(/\[.*?\]|\(.*?\)/g, "")
-    .replace(/РУССКАЯ ОЗВУЧКА!?|АНИМАЦИЯ|СТРИМ|ГОНЯЮ|ПРОХОЖДЕНИЕ|ХАРДКОР/gi, "")
-    .trim();
-
-  name = name.split(/[-–—|•·➜]/)[0].trim();
-  const words = name.split(/\s+/).filter(Boolean);
-  if (words.length > 5) name = words.slice(0, 4).join(" ");
-  return name || "Неизвестная игра";
-}
-
-function makeSlug(name) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-zа-яё0-9\s]/gi, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .slice(0, 60) || "unknown";
-}
