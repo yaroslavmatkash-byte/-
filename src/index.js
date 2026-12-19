@@ -24,8 +24,17 @@ export default {
           );
         }
 
-        if (!env.ADMIN_PASSWORD || password !== env.ADMIN_PASSWORD) {
-          await env.MAIXT_OPINIONS.put(
+if (!env.ADMIN_PASSWORD) {
+  console.error("ADMIN AUTH: secret is missing");
+  return Response.json(
+    { error: "На сервере не настроен ADMIN_PASSWORD" },
+    { status: 500 }
+  );
+}
+
+if (password !== env.ADMIN_PASSWORD) {
+  console.error("ADMIN AUTH: password mismatch");
+  await env.MAIXT_OPINIONS.put(
             rateKey,
             JSON.stringify({ count: attempts.count + 1 }),
             { expirationTtl: 300 }
