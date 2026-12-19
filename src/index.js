@@ -334,48 +334,101 @@ export default {
 async function scanAndPublishOpinions(env) {
   if (!env.MAIXT_OPINIONS) throw new Error("KV MAIXT_OPINIONS не подключён");
   if (!env.AI) throw new Error("Workers AI не подключён");
-  const results = { published: 0, skipped: 0, alreadySeen: 0, noDescription: 0, aiErrors: 0, errors: 0 };
+
+  const results = {
+    published: 0,
+    created: 0,
+    drafts: 0,
+    skipped: 0,
+    alreadySeen: 0,
+    noDescription: 0,
+    aiErrors: 0,
+    errors: 0,
+    errorDetails: []
+  };
+
   const videos = await getLatestVideos();
 
   for (const video of videos) {
-    const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
-    if (seen === "published") {
-      results.skipped++;
-      results.alreadySeen++;
-      continue;
-    }
     try {
+      const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
+
+      if (seen) {
+        results.skipped++;
+        results.alreadySeen++;
+        continue;
+      }
+
+      // Получаем английские субтитры.
+      let transcript = await getRussianTranscript(video.id);
+
+      // Если субтитров нет — используем описание.
       const description = String(video.description || "").trim();
-      if (description.length < 20) {
+      const sourceText = transcript || description;
+
+      if (sourceText.length < 20) {
         results.skipped++;
         results.noDescription++;
         continue;
       }
-      const opinion = await generateOpinion(env, video, description);
+
+      // Передаём текст в ИИ.
+      const opinion = await generateOpinion(env, video, sourceText);
+
       if (!opinion || !opinion.summary) {
-        results.errors++;
-        results.aiErrors++;
-        continue;
+        throw new Error("ИИ вернул пустое мнение");
       }
+
       const game = extractGameName(video.title);
-      const slug = makeSlug(game);
-      const publishedOpinion = {
-        id: crypto.randomUUID(), game, slug, videoId: video.id,
-        videoTitle: video.title, videoUrl: video.video, image: video.image,
-        published: video.published, liked: opinion.liked, disliked: opinion.disliked,
-        summary: opinion.summary, source: "youtube-description",
-        status: "published", createdAt: new Date().toISOString()
+      const id = crypto.randomUUID();
+
+      const draft = {
+        id,
+        game,
+        slug: makeSlug(game),
+        videoId: video.id,
+        videoTitle: video.title,
+        videoUrl: video.video,
+        image: video.image,
+        published: video.published,
+        liked: opinion.liked,
+        disliked: opinion.disliked,
+        summary: opinion.summary,
+        source: transcript ? "english-subtitles" : "youtube-description",
+        status: "draft",
+        createdAt: new Date().toISOString()
       };
-      await env.MAIXT_OPINIONS.put("game:" + slug, JSON.stringify(publishedOpinion));
-      await env.MAIXT_OPINIONS.put("seen:" + video.id, "published");
-      results.published++;
+
+      // Сохраняем именно в черновики.
+      await env.MAIXT_OPINIONS.put(
+        "draft:" + id,
+        JSON.stringify(draft)
+      );
+
+      await env.MAIXT_OPINIONS.put(
+        "seen:" + video.id,
+        "draft"
+      );
+
+      results.created++;
+      results.drafts++;
+
     } catch (error) {
-      console.error("AUTOMATIC VIDEO ERROR:", video.id, error);
+      console.error("OPINION GENERATION ERROR:", video.id, error);
+
       results.errors++;
+      results.aiErrors++;
+
+      results.errorDetails.push({
+        video: video.title,
+        error: String(error.message || error).slice(0, 500)
+      });
     }
   }
+
   return results;
 }
+
 // ================= SESSION HELPERS =================
 
 async function createSession(env) {
@@ -622,44 +675,97 @@ function parseCaptionXml(xml) {
 
 // ================= AI OPINION =================
 
-async function generateOpinion(env, video, description) {
+async function generateOpinion(env, video, sourceText) {
   const prompt = `
-Подготовь краткий материал о видеоигре для сайта YouTube-автора Майкст.
-У тебя есть только название и описание ролика, а не сам ролик и не личные впечатления автора.
-Не пиши от первого лица и не утверждай, что автор лично испытал перечисленное.
-Не выдумывай особенности игры, события, плюсы или минусы.
-Если описание не содержит подтверждённых плюсов или минусов, верни пустые массивы.
-В summary честно укажи, что можно понять из описания. Если информации мало, так и скажи.
-Пиши по-русски. Верни только JSON:
-{"liked":["только явно подтверждённые описанием достоинства"],"disliked":["только явно подтверждённые описанием недостатки"],"summary":"нейтральное краткое описание без выдумок"}
-Название ролика: ${String(video.title || "").slice(0, 300)}
-Описание ролика:
-${String(description || "").slice(0, 6000)}
+Ты готовишь материал о видеоигре для сайта YouTube-автора Майкст.
+
+Используй предоставленный текст субтитров или описание видео.
+Текст может быть на английском языке.
+
+Твоя задача:
+1. Определить игру по названию и содержанию.
+2. Выделить подтверждённые достоинства.
+3. Выделить подтверждённые недостатки.
+4. Написать краткое русскоязычное описание.
+
+ВАЖНО:
+- Пиши исключительно по-русски.
+- Не выдумывай факты.
+- Не приписывай автору личные впечатления.
+- Если достоинств или недостатков нет в источнике, оставляй массив пустым.
+- Не используй Markdown.
+- Верни только JSON.
+
+Формат:
+{
+  "liked": ["достоинство"],
+  "disliked": ["недостаток"],
+  "summary": "Краткое описание игры"
+}
+
+Название ролика:
+${String(video.title || "").slice(0, 300)}
+
+Материал:
+${String(sourceText || "").slice(0, 12000)}
 `;
-  try {
-    const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+
+  const response = await env.AI.run(
+    "@cf/meta/llama-3.1-8b-instruct-fast",
+    {
       messages: [
-        { role: "system", content: "Отвечай только валидным JSON. Не выдумывай факты и не приписывай автору личное мнение." },
-        { role: "user", content: prompt }
+        {
+          role: "system",
+          content: "Отвечай только валидным JSON. Пиши на русском. Не выдумывай факты."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
       ],
-      max_tokens: 700
-    });
-    const resultText = response?.response || response?.choices?.[0]?.message?.content || "";
-    const match = resultText.match(/\{[\s\S]*\}/);
-    if (!match) {
-      console.error("AI ERROR: JSON not found in response", video.id);
-      return null;
+      max_tokens: 1000
     }
-    const parsed = JSON.parse(match[0]);
-    return {
-      liked: cleanList(parsed.liked, 10),
-      disliked: cleanList(parsed.disliked, 10),
-      summary: String(parsed.summary || "").trim().slice(0, 3000)
-    };
-  } catch (error) {
-    console.error("AI ERROR:", video.id, error);
-    return null;
+  );
+
+  const resultText =
+    response?.response ||
+    response?.choices?.[0]?.message?.content ||
+    "";
+
+  if (!resultText) {
+    throw new Error("Workers AI вернул пустой ответ: " +
+      JSON.stringify(response).slice(0, 1000));
   }
+
+  const cleaned = resultText
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
+
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error("ИИ не вернул JSON: " + cleaned.slice(0, 500));
+  }
+
+  let parsed;
+
+  try {
+    parsed = JSON.parse(cleaned.slice(start, end + 1));
+  } catch (error) {
+    throw new Error("Ошибка JSON от ИИ: " + error.message);
+  }
+
+  if (!parsed.summary || typeof parsed.summary !== "string") {
+    throw new Error("В ответе ИИ отсутствует summary");
+  }
+
+  return {
+    liked: cleanList(parsed.liked, 10),
+    disliked: cleanList(parsed.disliked, 10),
+    summary: parsed.summary.trim().slice(0, 3000)
+  };
 }
 
 function cleanList(value, limit = 10) {
