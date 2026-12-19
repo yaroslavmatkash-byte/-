@@ -881,8 +881,20 @@ ${firstResponse.slice(0, 5000)}
         firstError.message +
         ". Вторая ошибка: " +
         secondError.message
-      );
-    }
-  }
-}
+        function decodeHtml(text) {
+  if (typeof text !== "string") return "";
 
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, code) =>
+      String.fromCodePoint(Number(code))
+    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
+      String.fromCodePoint(parseInt(code, 16))
+    );
+}
