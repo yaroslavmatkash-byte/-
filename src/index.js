@@ -62,7 +62,6 @@ export default {
           );
         }
 
-        // успешный вход — сбрасываем счётчик
         await env.MAIXT_OPINIONS.delete(rateKey);
 
         const token = await createSession(env);
@@ -146,7 +145,7 @@ export default {
             try {
               const transcript = await getRussianTranscript(video.id);
 
-              if (!transcript || transcript.length < 100) {
+              if (!transcript || transcript.length < 80) {
                 results.skipped++;
                 continue;
               }
@@ -482,7 +481,7 @@ async function getLatestVideos() {
   const xml = await feed.text();
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
 
-  return entries.slice(0, 12).map(entry => {
+  return entries.slice(0, 15).map(entry => {
     const content = entry[1];
     const id = content.match(/<yt:videoId>(.*?)<\/yt:videoId>/)?.[1];
     const title = content.match(/<title>([\s\S]*?)<\/title>/)?.[1];
@@ -548,8 +547,14 @@ async function getRussianTranscript(videoId) {
   const html = await response.text();
   const player = extractPlayerResponse(html);
 
-  const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
-  const track = tracks.find(item => (item.languageCode || "").toLowerCase().startsWith("ru"));
+  const tracks =
+    player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+
+  // Сначала русские, потом английские, потом любые
+  let track =
+    tracks.find(item => (item.languageCode || "").toLowerCase().startsWith("ru")) ||
+    tracks.find(item => (item.languageCode || "").toLowerCase().startsWith("en")) ||
+    tracks[0];
 
   if (!track?.baseUrl) return null;
 
@@ -557,10 +562,15 @@ async function getRussianTranscript(videoId) {
   if (!captionsResponse.ok) return null;
 
   const xml = await captionsResponse.text();
-  const matches = [...xml.matchAll(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/g)];
+
+  const matches = [
+    ...xml.matchAll(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/g)
+  ];
 
   const transcript = matches
-    .map(item => decodeHtml(item[1].replace(/<[^>]*>/g, " ")))
+    .map(item =>
+      decodeHtml(item[1].replace(/<[^>]*>/g, " "))
+    )
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
@@ -593,7 +603,7 @@ ${transcript.slice(0, 12000)}
   try {
     const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
       messages: [
-        { role: "system", content: "Отвечай только валидным JSON. Не выдумывай факты." },
+        { role: "system", content: "Отвечай только валидным JSON. Не выдумывай факты. Пиши на русском." },
         { role: "user", content: prompt }
       ],
       max_tokens: 700
