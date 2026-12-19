@@ -1,40 +1,256 @@
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
 
-    // ===================== TEST AI =====================
-    if (url.pathname === "/api/test-ai") {
+    // ================= ADMIN AUTH =================
+
+    if (path === "/api/admin/login" && method === "POST") {
       try {
-        const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-          messages: [
-            { role: "user", content: "Скажи одним словом: привет" }
-          ],
-          max_tokens: 20
-        });
+        const body = await request.json();
+        const password = String(body.password || "");
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const rateKey = "admin-login:" + ip;
 
-        return Response.json({
-          success: true,
-          raw: response
-        });
-      } catch (err) {
-        return Response.json({
-          success: false,
-          error: err.message
-        });
+        const attempts = await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
+
+        if (attempts.count >= 10) {
+          return Response.json(
+            { error: "Слишком много попыток. Попробуй позже." },
+            { status: 429 }
+          );
+        }
+
+        await env.MAIXT_OPINIONS.put(
+          rateKey,
+          JSON.stringify({ count: attempts.count + 1 }),
+          { expirationTtl: 300 }
+        );
+
+        if (!env.ADMIN_PASSWORD || password !== env.ADMIN_PASSWORD) {
+          return Response.json({ error: "Неверный пароль" }, { status: 401 });
+        }
+
+        await env.MAIXT_OPINIONS.delete(rateKey);
+
+        const token = await createSession(env);
+        return Response.json(
+          { success: true },
+          {
+            headers: {
+              "Set-Cookie": `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`
+            }
+          }
+        );
+      } catch {
+        return Response.json({ error: "Ошибка входа" }, { status: 400 });
       }
     }
 
-    // ===================== OPINIONS =====================
-    if (url.pathname === "/api/opinions" && request.method === "GET") {
-      try {
-        await processNewVideos(env);
+    if (path === "/api/admin/logout" && method === "POST") {
+      return Response.json(
+        { success: true },
+        {
+          headers: {
+            "Set-Cookie": "maixt_admin=; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=0"
+          }
+        }
+      );
+    }
 
+    if (path.startsWith("/api/admin/")) {
+      const authorized = await checkSession(request, env);
+
+      if (!authorized) {
+        return Response.json({ error: "Требуется авторизация" }, { status: 401 });
+      }
+
+      if (path === "/api/admin/status" && method === "GET") {
+        return Response.json({ authenticated: true });
+      }
+
+      // ================= SCAN YOUTUBE =================
+
+      if (path === "/api/admin/scan" && method === "POST") {
+        try {
+          const videos = await getLatestVideos();
+          const results = { created: 0, skipped: 0, errors: 0 };
+
+          // Ограничиваем один запуск тремя роликами
+          for (const video of videos.slice(0, 3)) {
+            const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
+
+            if (seen) {
+              results.skipped++;
+              continue;
+            }
+
+            try {
+              const transcript = await getRussianTranscript(video.id);
+
+              // Нет русских субтитров — пропускаем
+              if (!transcript || transcript.length < 100) {
+                results.skipped++;
+                continue;
+              }
+
+              const opinion = await generateOpinion(env, video, transcript);
+
+              if (!opinion) {
+                results.errors++;
+                continue;
+              }
+
+              const id = crypto.randomUUID();
+
+              const draft = {
+                id,
+                game: extractGameName(video.title),
+                slug: makeSlug(extractGameName(video.title)),
+                videoId: video.id,
+                videoTitle: video.title,
+                videoUrl: video.video,
+                image: video.image,
+                published: video.published,
+                transcriptExcerpt: transcript.slice(0, 5000),
+                liked: opinion.liked,
+                disliked: opinion.disliked,
+                summary: opinion.summary,
+                status: "draft",
+                createdAt: new Date().toISOString()
+              };
+
+              await env.MAIXT_OPINIONS.put(
+                "draft:" + id,
+                JSON.stringify(draft)
+              );
+
+              await env.MAIXT_OPINIONS.put("seen:" + video.id, "draft");
+
+              results.created++;
+            } catch (error) {
+              console.error("VIDEO ERROR:", video.id, error);
+              results.errors++;
+            }
+          }
+
+          return Response.json({ success: true, results });
+        } catch (error) {
+          return Response.json(
+            { error: error.message },
+            { status: 500 }
+          );
+        }
+      }
+
+      // ================= DRAFT LIST =================
+
+      if (path === "/api/admin/drafts" && method === "GET") {
+        try {
+          const list = await env.MAIXT_OPINIONS.list({ prefix: "draft:" });
+          const drafts = [];
+
+          for (const key of list.keys) {
+            const data = await env.MAIXT_OPINIONS.get(key.name, "json");
+            if (data) drafts.push(data);
+          }
+
+          drafts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+          return Response.json({ drafts });
+        } catch (error) {
+          return Response.json({ error: error.message }, { status: 500 });
+        }
+      }
+
+      // ================= EDIT / DELETE DRAFT =================
+
+      if (path.startsWith("/api/admin/drafts/")) {
+        const id = decodeURIComponent(path.slice("/api/admin/drafts/".length));
+
+        if (!/^[a-f0-9-]{36}$/i.test(id)) {
+          return Response.json({ error: "Неверный ID" }, { status: 400 });
+        }
+
+        const key = "draft:" + id;
+        const draft = await env.MAIXT_OPINIONS.get(key, "json");
+
+        if (!draft) {
+          return Response.json({ error: "Черновик не найден" }, { status: 404 });
+        }
+
+        if (method === "GET") {
+          return Response.json(draft);
+        }
+
+        if (method === "PUT") {
+          try {
+            const body = await request.json();
+
+            draft.game = String(body.game || draft.game).trim().slice(0, 100);
+            draft.liked = cleanList(body.liked, 10);
+            draft.disliked = cleanList(body.disliked, 10);
+            draft.summary = String(body.summary || "").trim().slice(0, 3000);
+
+            await env.MAIXT_OPINIONS.put(key, JSON.stringify(draft));
+
+            return Response.json({ success: true, draft });
+          } catch {
+            return Response.json({ error: "Ошибка сохранения" }, { status: 400 });
+          }
+        }
+
+        if (method === "DELETE") {
+          await env.MAIXT_OPINIONS.delete(key);
+          return Response.json({ success: true });
+        }
+      }
+
+      // ================= PUBLISH DRAFT =================
+
+      if (path.startsWith("/api/admin/publish/") && method === "POST") {
+        const id = decodeURIComponent(path.slice("/api/admin/publish/".length));
+        const key = "draft:" + id;
+        const draft = await env.MAIXT_OPINIONS.get(key, "json");
+
+        if (!draft) {
+          return Response.json({ error: "Черновик не найден" }, { status: 404 });
+        }
+
+        const slug = makeSlug(draft.game);
+        const published = {
+          ...draft,
+          slug,
+          status: "published",
+          updatedAt: new Date().toISOString()
+        };
+
+        await env.MAIXT_OPINIONS.put(
+          "game:" + slug,
+          JSON.stringify(published)
+        );
+
+        await env.MAIXT_OPINIONS.delete(key);
+
+        return Response.json({ success: true, slug });
+      }
+
+      return Response.json({ error: "Административный маршрут не найден" }, { status: 404 });
+    }
+
+    // ================= PUBLIC OPINIONS =================
+
+    if (path === "/api/opinions" && method === "GET") {
+      try {
         const list = await env.MAIXT_OPINIONS.list({ prefix: "game:" });
         const games = [];
 
         for (const key of list.keys) {
           const data = await env.MAIXT_OPINIONS.get(key.name, "json");
-          if (data) {
+
+          if (data && data.status === "published") {
             games.push({
               game: data.game,
               title: data.videoTitle,
@@ -46,26 +262,51 @@ export default {
         }
 
         games.sort((a, b) => new Date(b.published) - new Date(a.published));
+
         return Response.json({ games });
       } catch (error) {
         return Response.json({ games: [], error: error.message }, { status: 500 });
       }
     }
 
-    // Одно мнение
-    if (url.pathname.startsWith("/api/opinions/") && request.method === "GET") {
+    if (path.startsWith("/api/opinions/") && method === "GET") {
       try {
-        const slug = decodeURIComponent(url.pathname.replace("/api/opinions/", "")).toLowerCase();
+        const slug = decodeURIComponent(path.slice("/api/opinions/".length)).toLowerCase();
         const data = await env.MAIXT_OPINIONS.get("game:" + slug, "json");
-        if (!data) return Response.json({ error: "Мнение не найдено" }, { status: 404 });
+
+        if (!data || data.status !== "published") {
+          return Response.json({ error: "Мнение не найдено" }, { status: 404 });
+        }
+
         return Response.json(data);
       } catch (error) {
         return Response.json({ error: error.message }, { status: 500 });
       }
     }
 
-    // ===================== YOUTUBE =====================
-    if (url.pathname === "/api/youtube-videos") {
+    // ================= AI TEST =================
+
+    if (path === "/api/test-ai") {
+      try {
+        const response = await env.AI.run(
+          "@cf/meta/llama-3.1-8b-instruct-fast",
+          {
+            messages: [
+              { role: "user", content: "Скажи одним словом: привет" }
+            ],
+            max_tokens: 20
+          }
+        );
+
+        return Response.json({ success: true, raw: response });
+      } catch (error) {
+        return Response.json({ success: false, error: error.message });
+      }
+    }
+
+    // ================= YOUTUBE =================
+
+    if (path === "/api/youtube-videos") {
       try {
         const videos = await getLatestVideos();
         return Response.json({ videos });
@@ -74,21 +315,31 @@ export default {
       }
     }
 
-    // ===================== COMMENTS =====================
-    if (url.pathname === "/api/comments" && request.method === "GET") {
+    // ================= COMMENTS =================
+
+    if (path === "/api/comments" && method === "GET") {
       try {
-        const result = await env.MAIXT_COMMENTS.list({ prefix: "comment:", limit: 100 });
+        const result = await env.MAIXT_COMMENTS.list({
+          prefix: "comment:",
+          limit: 100
+        });
+
         const comments = await Promise.all(
-          result.keys.map(async key => await env.MAIXT_COMMENTS.get(key.name, "json"))
+          result.keys.map(key => env.MAIXT_COMMENTS.get(key.name, "json"))
         );
+
         comments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
         return Response.json({ comments });
-      } catch (error) {
-        return Response.json({ error: "Не удалось загрузить комментарии" }, { status: 500 });
+      } catch {
+        return Response.json(
+          { error: "Не удалось загрузить комментарии" },
+          { status: 500 }
+        );
       }
     }
 
-    if (url.pathname === "/api/comments" && request.method === "POST") {
+    if (path === "/api/comments" && method === "POST") {
       try {
         const body = await request.json();
         const nickname = String(body.nickname || "").trim().slice(0, 24);
@@ -100,12 +351,19 @@ export default {
 
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         const rateKey = "rate:" + ip;
+
         if (await env.MAIXT_COMMENTS.get(rateKey)) {
           return Response.json({ error: "Подожди немного" }, { status: 429 });
         }
 
-        const comment = { nickname, message, createdAt: new Date().toISOString() };
+        const comment = {
+          nickname,
+          message,
+          createdAt: new Date().toISOString()
+        };
+
         const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
+
         await env.MAIXT_COMMENTS.put(key, JSON.stringify(comment));
         await env.MAIXT_COMMENTS.put(rateKey, "1", { expirationTtl: 60 });
 
@@ -119,12 +377,68 @@ export default {
   }
 };
 
-// ===================== HELPERS =====================
+// ================= SESSION HELPERS =================
+
+async function createSession(env) {
+  const payload = btoa(JSON.stringify({
+    exp: Date.now() + 12 * 60 * 60 * 1000
+  }));
+
+  const signature = await sign(payload, env.ADMIN_PASSWORD);
+  return payload + "." + signature;
+}
+
+async function sign(value, secret) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(value)
+  );
+
+  return btoa(String.fromCharCode(...new Uint8Array(signature)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+async function checkSession(request, env) {
+  try {
+    const cookie = request.headers.get("Cookie") || "";
+    const token = cookie.match(/(?:^|;\s*)maixt_admin=([^;]+)/)?.[1];
+
+    if (!token || !env.ADMIN_PASSWORD) return false;
+
+    const [payload, signature] = token.split(".");
+    if (!payload || !signature) return false;
+
+    const expected = await sign(payload, env.ADMIN_PASSWORD);
+
+    if (signature !== expected) return false;
+
+    const data = JSON.parse(atob(payload));
+    return data.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+// ================= YOUTUBE HELPERS =================
 
 async function getLatestVideos() {
   const page = await fetch("https://www.youtube.com/@ДаЭтоМайкст", {
     headers: { "User-Agent": "Mozilla/5.0" }
   });
+
+  if (!page.ok) throw new Error("Не удалось открыть YouTube");
+
   const html = await page.text();
 
   const match =
@@ -133,16 +447,16 @@ async function getLatestVideos() {
 
   if (!match) throw new Error("Не найден ID канала");
 
-  const feed = await fetch("https://www.youtube.com/feeds/videos.xml?channel_id=" + match[1]);
+  const feed = await fetch(
+    "https://www.youtube.com/feeds/videos.xml?channel_id=" + match[1]
+  );
+
+  if (!feed.ok) throw new Error("Не удалось получить ленту YouTube");
+
   const xml = await feed.text();
 
   const decode = value =>
-    (value || "")
-      .replace(/&amp;/g, "&")
-      .replace(/&quot;/g, '"')
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&#39;/g, "'");
+    decodeHtml((value || "").replace(/<[^>]*>/g, ""));
 
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
 
@@ -152,11 +466,6 @@ async function getLatestVideos() {
     const title = content.match(/<title>([\s\S]*?)<\/title>/)?.[1];
     const published = content.match(/<published>(.*?)<\/published>/)?.[1];
 
-    let description =
-      content.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ||
-      content.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ||
-      "";
-
     if (!id) return null;
 
     return {
@@ -164,10 +473,170 @@ async function getLatestVideos() {
       title: decode(title || "Новое видео"),
       video: `https://www.youtube.com/watch?v=${id}`,
       image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-      published,
-      description: decode(description).trim()
+      published
     };
   }).filter(Boolean);
+}
+
+// Разбор JSON внутри страницы YouTube
+function extractPlayerResponse(html) {
+  const marker = "ytInitialPlayerResponse";
+  const position = html.indexOf(marker);
+
+  if (position === -1) return null;
+
+  const start = html.indexOf("{", position);
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < html.length; i++) {
+    const char = html[i];
+
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}") {
+      depth--;
+
+      if (depth === 0) {
+        try {
+          return JSON.parse(html.slice(start, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+async function getRussianTranscript(videoId) {
+  const response = await fetch(
+    `https://www.youtube.com/watch?v=${videoId}`,
+    { headers: { "User-Agent": "Mozilla/5.0" } }
+  );
+
+  if (!response.ok) return null;
+
+  const html = await response.text();
+  const player = extractPlayerResponse(html);
+
+  const tracks =
+    player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+
+  const track = tracks.find(item =>
+    (item.languageCode || "").toLowerCase().startsWith("ru")
+  );
+
+  if (!track?.baseUrl) return null;
+
+  const captionsResponse = await fetch(track.baseUrl);
+
+  if (!captionsResponse.ok) return null;
+
+  const xml = await captionsResponse.text();
+
+  const matches = [
+    ...xml.matchAll(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/g)
+  ];
+
+  const transcript = matches
+    .map(item => decodeHtml(item[1].replace(/<[^>]*>/g, " ")))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return transcript || null;
+}
+
+// ================= AI =================
+
+async function generateOpinion(env, video, transcript) {
+  const prompt = `
+Ты помогаешь автору YouTube-канала Майкст подготовить черновик мнения об игре.
+
+Ниже находится расшифровка его ролика.
+Используй только высказанные в ней мысли автора.
+Не придумывай впечатления, игровые особенности или события.
+Если автор не высказывал конкретного мнения, не добавляй его.
+
+Верни только JSON:
+{
+  "liked": ["положительные впечатления, которые реально высказал автор"],
+  "disliked": ["негативные впечатления, которые реально высказал автор"],
+  "summary": "краткое общее впечатление на основе слов автора"
+}
+
+Название ролика: ${video.title}
+
+РАСШИФРОВКА:
+${transcript.slice(0, 12000)}
+`;
+
+  try {
+    const response = await env.AI.run(
+      "@cf/meta/llama-3.1-8b-instruct-fast",
+      {
+        messages: [
+          { role: "system", content: "Отвечай только валидным JSON. Не выдумывай факты." },
+          { role: "user", content: prompt }
+        ],
+        max_tokens: 700
+      }
+    );
+
+    const text = response?.response ||
+      response?.choices?.[0]?.message?.content || "";
+
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+
+    const parsed = JSON.parse(match[0]);
+
+    return {
+      liked: cleanList(parsed.liked, 10),
+      disliked: cleanList(parsed.disliked, 10),
+      summary: String(parsed.summary || "").trim().slice(0, 3000)
+    };
+  } catch (error) {
+    console.error("AI ERROR:", error);
+    return null;
+  }
+}
+
+// ================= GENERAL HELPERS =================
+
+function cleanList(value, limit = 10) {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter(item => typeof item === "string")
+    .map(item => item.trim().slice(0, 300))
+    .filter(Boolean)
+    .slice(0, limit);
+}
+
+function decodeHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
+      String.fromCodePoint(parseInt(code, 16))
+    );
 }
 
 function extractGameName(title) {
@@ -176,12 +645,10 @@ function extractGameName(title) {
     .replace(/РУССКАЯ ОЗВУЧКА!?|АНИМАЦИЯ|СТРИМ|ГОНЯЮ|ПРОХОЖДЕНИЕ|ХАРДКОР/gi, "")
     .trim();
 
-  const parts = name.split(/[-–—|•·➜🢀]/);
-  name = parts[0].trim();
+  name = name.split(/[-–—|•·➜]/)[0].trim();
 
   const words = name.split(/\s+/).filter(Boolean);
   if (words.length > 5) name = words.slice(0, 4).join(" ");
-  if (!name) name = title.split(/\s+/).slice(0, 3).join(" ");
 
   return name || "Неизвестная игра";
 }
@@ -193,95 +660,4 @@ function makeSlug(name) {
     .trim()
     .replace(/\s+/g, "-")
     .slice(0, 60) || "unknown";
-}
-
-async function generateOpinion(env, video) {
-  const prompt = `Ты — Майкст, русский ютубер. На основе описания видео напиши короткое мнение об игре от первого лица.
-
-Ответь ТОЛЬКО валидным JSON без лишнего текста:
-{
-  "liked": ["что понравилось"],
-  "disliked": ["что не понравилось"],
-  "summary": "общее впечатление в 2-3 предложениях"
-}
-
-Название: ${video.title}
-Описание: ${video.description.slice(0, 900)}`;
-
-  try {
-    const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-      messages: [
-        { role: "system", content: "Отвечай только JSON." },
-        { role: "user", content: prompt }
-      ],
-      max_tokens: 500
-    });
-
-    // Новый формат ответа
-    let text = "";
-    if (response?.response) {
-      text = response.response;
-    } else if (response?.choices?.[0]?.message?.content) {
-      text = response.choices[0].message.content;
-    } else {
-      text = JSON.stringify(response);
-    }
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.log("AI text:", text);
-      return null;
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]);
-
-    return {
-      liked: Array.isArray(parsed.liked) ? parsed.liked.slice(0, 4) : ["Понравилось"],
-      disliked: Array.isArray(parsed.disliked) ? parsed.disliked.slice(0, 3) : [],
-      summary: parsed.summary || "Интересный ролик."
-    };
-  } catch (err) {
-    console.error("AI ERROR:", err);
-    return null;
-  }
-}
-
-async function processNewVideos(env) {
-  const videos = await getLatestVideos();
-  let processed = 0;
-
-  for (const video of videos) {
-    if (processed >= 2) break;
-    if (!video.description || video.description.length < 40) continue;
-
-    const gameName = extractGameName(video.title);
-    const slug = makeSlug(gameName);
-    if (!slug) continue;
-
-    const key = "game:" + slug;
-    const existing = await env.MAIXT_OPINIONS.get(key, "json");
-
-    if (existing && new Date(existing.published) >= new Date(video.published)) {
-      continue;
-    }
-
-    const opinion = await generateOpinion(env, video);
-    if (!opinion) continue;
-
-    const data = {
-      game: gameName,
-      slug,
-      videoTitle: video.title,
-      videoUrl: video.video,
-      image: video.image,
-      published: video.published,
-      liked: opinion.liked,
-      disliked: opinion.disliked,
-      summary: opinion.summary,
-      updatedAt: new Date().toISOString()
-    };
-
-    await env.MAIXT_OPINIONS.put(key, JSON.stringify(data));
-    processed++;
-  }
 }
