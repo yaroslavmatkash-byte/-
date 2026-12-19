@@ -152,10 +152,17 @@ if (seen) {
             try {
               const transcript = await getRussianTranscript(video.id);
 
-              if (!transcript || transcript.length < 80) {
-                results.skipped++;
-                continue;
-              }
+              if (!transcript) {
+  results.skipped++;
+  results.noTranscript++;
+  continue;
+}
+
+if (transcript.length < 80) {
+  results.skipped++;
+  results.shortTranscript++;
+  continue;
+}
 
               const opinion = await generateOpinion(env, video, transcript);
               if (!opinion) {
