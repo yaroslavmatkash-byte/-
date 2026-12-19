@@ -121,79 +121,10 @@ export default {
         );
       }
 
-      // ================= SCAN YOUTUBE =================
+            // ================= SCAN YOUTUBE =================
       if (path === "/api/admin/scan" && method === "POST") {
         try {
-          const videos = await getLatestVideos();
-          const results = {
-            created: 0,
-            skipped: 0,
-            errors: 0,
-            alreadySeen: 0,
-            noTranscript: 0,
-            shortTranscript: 0,
-            aiErrors: 0
-          };
-
-          for (const video of videos) {
-            const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
-            if (seen) {
-              results.skipped++;
-              results.alreadySeen++;
-              continue;
-            }
-
-            try {
-              const transcript = await getRussianTranscript(video.id);
-
-              if (!transcript) {
-                results.skipped++;
-                results.noTranscript++;
-                continue;
-              }
-
-              if (transcript.length < 80) {
-                results.skipped++;
-                results.shortTranscript++;
-                console.log("SCAN: transcript too short", video.id, transcript.length);
-                continue;
-              }
-
-              const opinion = await generateOpinion(env, video, transcript);
-              if (!opinion) {
-                results.errors++;
-                results.aiErrors++;
-                continue;
-              }
-
-              const id = crypto.randomUUID();
-              const game = extractGameName(video.title);
-              const draft = {
-                id,
-                game,
-                slug: makeSlug(game),
-                videoId: video.id,
-                videoTitle: video.title,
-                videoUrl: video.video,
-                image: video.image,
-                published: video.published,
-                transcriptExcerpt: transcript.slice(0, 5000),
-                liked: opinion.liked,
-                disliked: opinion.disliked,
-                summary: opinion.summary,
-                status: "draft",
-                createdAt: new Date().toISOString()
-              };
-
-              await env.MAIXT_OPINIONS.put("draft:" + id, JSON.stringify(draft));
-              await env.MAIXT_OPINIONS.put("seen:" + video.id, "draft");
-              results.created++;
-            } catch (error) {
-              console.error("VIDEO ERROR:", video.id, error);
-              results.errors++;
-            }
-          }
-
+          const results = await scanAndPublishOpinions(env);
           return Response.json({ success: true, results }, {
             headers: { "Cache-Control": "no-store" }
           });
@@ -202,7 +133,6 @@ export default {
           return Response.json({ error: error.message }, { status: 500 });
         }
       }
-
       // ================= DRAFT LIST =================
       if (path === "/api/admin/drafts" && method === "GET") {
         try {
