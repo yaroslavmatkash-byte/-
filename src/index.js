@@ -136,7 +136,7 @@ export default {
           const videos = await getLatestVideos();
           const results = { created: 0, skipped: 0, errors: 0 };
 
-          for (const video of videos.slice(0, 3)) {
+          for (const video of videos) {
             const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
             if (seen) {
               results.skipped++;
