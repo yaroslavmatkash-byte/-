@@ -551,7 +551,7 @@ function extractPlayerResponse(html) {
 async function getRussianTranscript(videoId) {
   try {
     const response = await fetch(
-      `https://www.youtube.com/watch?v=${videoId}&hl=ru`,
+      `https://www.youtube.com/watch?v=${videoId}&hl=en`
       {
         headers: {
           "User-Agent": "Mozilla/5.0",
