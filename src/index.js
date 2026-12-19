@@ -133,14 +133,21 @@ export default {
       if (path === "/api/admin/scan" && method === "POST") {
         try {
           const videos = await getLatestVideos();
-          const results = { created: 0, skipped: 0, errors: 0 };
-
+const results = {
+  created: 0,
+  skipped: 0,
+  errors: 0,
+  alreadySeen: 0,
+  noTranscript: 0,
+  shortTranscript: 0
+};
           for (const video of videos) {
             const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
-            if (seen) {
-              results.skipped++;
-              continue;
-            }
+if (seen) {
+  results.skipped++;
+  results.alreadySeen++;
+  continue;
+}
 
             try {
               const transcript = await getRussianTranscript(video.id);
