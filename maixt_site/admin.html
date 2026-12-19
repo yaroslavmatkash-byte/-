@@ -142,6 +142,7 @@ const $ = id => document.getElementById(id);
 
 let currentDraft = null;
 
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -154,7 +155,18 @@ async function api(path, options = {}) {
 
   const data = await response.json().catch(() => ({}));
 
-  if (response.status === 401) {
+  if (response.status === 401 && path !== "/api/admin/login") {
+    showLogin();
+    throw new Error("Сессия закончилась. Войди снова.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || "Ошибка сервера");
+  }
+
+  return data;
+}
+
     showLogin();
     throw new Error("Сессия закончилась. Войди снова.");
   }
