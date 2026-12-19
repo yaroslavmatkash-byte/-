@@ -6,7 +6,6 @@ export default {
     const method = request.method;
 
     // ================= ADMIN AUTH =================
-
    
 if (path === "/api/admin/login" && method === "POST") {
   try {
@@ -24,20 +23,19 @@ if (path === "/api/admin/login" && method === "POST") {
         { status: 429 }
       );
     }
-
     if (!env.ADMIN_PASSWORD || password !== env.ADMIN_PASSWORD) {
       await env.MAIXT_OPINIONS.put(
         rateKey,
         JSON.stringify({ count: attempts.count + 1 }),
         { expirationTtl: 300 }
       );
-
       return Response.json(
         { error: "Неверный пароль" },
         { status: 401 }
       );
     }
 
+    
     await env.MAIXT_OPINIONS.delete(rateKey);
 
     const token = await createSession(env);
