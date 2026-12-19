@@ -167,17 +167,6 @@ async function api(path, options = {}) {
   return data;
 }
 
-    showLogin();
-    throw new Error("Сессия закончилась. Войди снова.");
-  }
-
-  if (!response.ok) {
-    throw new Error(data.error || "Ошибка сервера");
-  }
-
-  return data;
-}
-
 function showLogin() {
   $("dashboard").classList.add("hidden");
   $("editor").classList.add("hidden");
