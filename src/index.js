@@ -312,11 +312,119 @@ export default {
       }
     }
 
-    // ================= STATIC ASSETS =================
+       // ================= STATIC ASSETS =================
     return env.ASSETS.fetch(request);
+  },
+
+  // Автоматическая проверка по расписанию Cloudflare
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      scanAndPublishOpinions(env)
+        .then(results => {
+          console.log("AUTOMATIC OPINIONS:", JSON.stringify(results));
+        })
+        .catch(error => {
+          console.error("AUTOMATIC OPINIONS ERROR:", error);
+        })
+    );
   }
 };
+// ================= AUTOMATIC OPINIONS =================
 
+async function scanAndPublishOpinions(env) {
+  if (!env.MAIXT_OPINIONS) {
+    throw new Error("KV MAIXT_OPINIONS не подключён");
+  }
+
+  if (!env.AI) {
+    throw new Error("Workers AI не подключён");
+  }
+
+  const results = {
+    published: 0,
+    skipped: 0,
+    alreadySeen: 0,
+    noTranscript: 0,
+    shortTranscript: 0,
+    aiErrors: 0,
+    errors: 0
+  };
+
+  const videos = await getLatestVideos();
+
+  for (const video of videos) {
+    const seen = await env.MAIXT_OPINIONS.get("seen:" + video.id);
+
+    if (seen === "published") {
+      results.skipped++;
+      results.alreadySeen++;
+      continue;
+    }
+
+    try {
+      const transcript = await getRussianTranscript(video.id);
+
+      if (!transcript) {
+        results.skipped++;
+        results.noTranscript++;
+        continue;
+      }
+
+      if (transcript.length < 80) {
+        results.skipped++;
+        results.shortTranscript++;
+        continue;
+      }
+
+      const opinion = await generateOpinion(env, video, transcript);
+
+      if (!opinion || !opinion.summary) {
+        results.errors++;
+        results.aiErrors++;
+        continue;
+      }
+
+      const game = extractGameName(video.title);
+      const slug = makeSlug(game);
+
+      const publishedOpinion = {
+        id: crypto.randomUUID(),
+        game,
+        slug,
+        videoId: video.id,
+        videoTitle: video.title,
+        videoUrl: video.video,
+        image: video.image,
+        published: video.published,
+        liked: opinion.liked,
+        disliked: opinion.disliked,
+        summary: opinion.summary,
+        status: "published",
+        createdAt: new Date().toISOString()
+      };
+
+      // Сразу публикуем мнение на сайте
+      await env.MAIXT_OPINIONS.put(
+        "game:" + slug,
+        JSON.stringify(publishedOpinion)
+      );
+
+      // Помечаем видео, чтобы не обрабатывать его повторно
+      await env.MAIXT_OPINIONS.put(
+        "seen:" + video.id,
+        "published"
+      );
+
+      results.published++;
+
+    } catch (error) {
+      console.error("AUTOMATIC VIDEO ERROR:", video.id, error);
+      results.errors++;
+    }
+  }
+
+  return results;
+}
 // ================= SESSION HELPERS =================
 
 async function createSession(env) {
