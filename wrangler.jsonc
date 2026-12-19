@@ -2,14 +2,17 @@
   "name": "yotubemaixt",
   "main": "src/index.js",
   "compatibility_date": "2026-12-16",
+
   "assets": {
     "directory": "./maixt_site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+
   "ai": {
     "binding": "AI"
   },
+
   "kv_namespaces": [
     {
       "binding": "MAIXT_COMMENTS",
@@ -19,9 +22,5 @@
       "binding": "MAIXT_OPINIONS",
       "id": "663bf90ce0ca4d4ea5b9eca496cf928e"
     }
-  // ...
-  "vars": {
-    "ADMIN_PASSWORD": "ADMIN_PASSWORD"
-  },
-  // ...
+  ]
 }
