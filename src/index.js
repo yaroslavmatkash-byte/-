@@ -7,22 +7,56 @@ export default {
 
     // ================= ADMIN AUTH =================
 
-    if (path === "/api/admin/login" && method === "POST") {
-      try {
-        const body = await request.json();
-        const password = String(body.password || "");
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        const rateKey = "admin-login:" + ip;
+   
+if (path === "/api/admin/login" && method === "POST") {
+  try {
+    const body = await request.json();
+    const password = String(body.password || "");
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const rateKey = "admin-login:" + ip;
 
-        const attempts = await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
+    const attempts =
+      await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
 
-        if (attempts.count >= 10) {
-          return Response.json(
-            { error: "Слишком много попыток. Попробуй позже." },
-            { status: 429 }
-          );
+    if (attempts.count >= 10) {
+      return Response.json(
+        { error: "Слишком много попыток. Попробуй позже." },
+        { status: 429 }
+      );
+    }
+
+    if (!env.ADMIN_PASSWORD || password !== env.ADMIN_PASSWORD) {
+      await env.MAIXT_OPINIONS.put(
+        rateKey,
+        JSON.stringify({ count: attempts.count + 1 }),
+        { expirationTtl: 300 }
+      );
+
+      return Response.json(
+        { error: "Неверный пароль" },
+        { status: 401 }
+      );
+    }
+
+    await env.MAIXT_OPINIONS.delete(rateKey);
+
+    const token = await createSession(env);
+
+    return Response.json(
+      { success: true },
+      {
+        headers: {
+          "Set-Cookie": `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`
         }
-
+      }
+    );
+  } catch {
+    return Response.json(
+      { error: "Ошибка входа" },
+      { status: 400 }
+    );
+  }
+}
         await env.MAIXT_OPINIONS.put(
           rateKey,
           JSON.stringify({ count: attempts.count + 1 }),
