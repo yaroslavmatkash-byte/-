@@ -551,11 +551,11 @@ function extractPlayerResponse(html) {
 async function getRussianTranscript(videoId) {
   try {
     const response = await fetch(
-      `https://www.youtube.com/watch?v=${videoId}&hl=en`
+      `https://www.youtube.com/watch?v=${videoId}&hl=en`,
       {
         headers: {
           "User-Agent": "Mozilla/5.0",
-          "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
+          "Accept-Language": "en-US,en;q=0.9"
         }
       }
     );
@@ -580,12 +580,14 @@ async function getRussianTranscript(videoId) {
       console.error("TRANSCRIPT: no caption tracks exposed by YouTube", videoId);
       return null;
     }
+const track = tracks.find(item =>
+  (item.languageCode || "").toLowerCase().startsWith("en")
+);
 
-    // Приоритет: русский, английский, затем любые доступные субтитры.
-    const track =
-      tracks.find(item => (item.languageCode || "").toLowerCase().startsWith("ru")) ||
-      tracks.find(item => (item.languageCode || "").toLowerCase().startsWith("en")) ||
-      tracks[0];
+if (!track) {
+  console.log("TRANSCRIPT: English subtitles not found", videoId);
+  return null;
+}
 
     if (!track?.baseUrl) {
       console.error("TRANSCRIPT: selected track has no baseUrl", videoId);
