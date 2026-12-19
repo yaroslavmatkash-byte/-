@@ -24,8 +24,8 @@ export default {
           );
         }
 
-if (!env.ADMIN_PASSWORD) {
-  console.error("ADMIN AUTH: secret is missing");
+console.log("ADMIN_PASSWORD exists:", !!env.ADMIN_PASSWORD);
+        console.error("ADMIN AUTH: secret is missing");
   return Response.json(
     { error: "На сервере не настроен ADMIN_PASSWORD" },
     { status: 500 }
