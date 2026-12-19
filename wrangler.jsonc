@@ -22,3 +22,10 @@
     }
   ]
 }
+{
+  // ...
+  "vars": {
+    "ADMIN_PASSWORD": "ADMIN_PASSWORD"
+  },
+  // ...
+}
