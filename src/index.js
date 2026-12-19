@@ -7,69 +7,68 @@ export default {
 
     // ================= ADMIN LOGIN =================
 
-    if (path === "/api/admin/login" && method === "POST") {
-      try {
-        if (!env.ADMIN_PASSWORD) {
-          console.error("ADMIN_PASSWORD is missing");
+   
+if (path === "/api/admin/login" && method === "POST") {
+  try {
+    if (!env.ADMIN_PASSWORD) {
+      console.error("ADMIN_PASSWORD is missing");
 
-          return Response.json(
-            { error: "На сервере не настроен ADMIN_PASSWORD" },
-            { status: 500 }
-          );
-        }
-
-        const body = await request.json();
-        const password = String(body.password || "");
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        const rateKey = "admin-login:" + ip;
-
-        const attempts =
-          await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
-
-        if (attempts.count >= 10) {
-          return Response.json(
-            { error: "Слишком много попыток. Попробуй позже." },
-            { status: 429 }
-          );
-        }
-
-        if (password !== env.ADMIN_PASSWORD) {
-          await env.MAIXT_OPINIONS.put(
-            rateKey,
-            JSON.stringify({ count: attempts.count + 1 }),
-            { expirationTtl: 300 }
-          );
-
-          return Response.json(
-            { error: "Неверный пароль" },
-            { status: 401 }
-          );
-        }
-
-        await env.MAIXT_OPINIONS.delete(rateKey);
-
-        const token = await createSession(env);
-
-        return Response.json(
-          { success: true },
-          {
-            headers: {
-              "Set-Cookie":
-                `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`,
-              "Cache-Control": "no-store"
-            }
-          }
-        );
-
-      } catch (error) {
-        console.error("LOGIN ERROR:", error);
-
-        return Response.json(
-          { error: "Ошибка входа" },
-          { status: 500 }
-        );
-      }
+      return Response.json(
+        { error: "На сервере не настроен ADMIN_PASSWORD" },
+        { status: 500 }
+      );
     }
+
+    const body = await request.json();
+    const password = String(body.password || "");
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const rateKey = "admin-login:" + ip;
+
+    const attempts =
+      await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
+
+    if (attempts.count >= 10) {
+      return Response.json(
+        { error: "Слишком много попыток. Попробуй позже." },
+        { status: 429 }
+      );
+    }
+
+    if (password !== env.ADMIN_PASSWORD) {
+      await env.MAIXT_OPINIONS.put(
+        rateKey,
+        JSON.stringify({ count: attempts.count + 1 }),
+        { expirationTtl: 300 }
+      );
+
+      return Response.json(
+        { error: "Неверный пароль" },
+        { status: 401 }
+      );
+    }
+
+    await env.MAIXT_OPINIONS.delete(rateKey);
+
+    const token = await createSession(env);
+
+    return Response.json(
+      { success: true },
+      {
+        headers: {
+          "Set-Cookie": `maixt_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=43200`
+        }
+      }
+    );
+
+  } catch (error) {
+    console.error("ADMIN LOGIN ERROR:", error);
+
+    return Response.json(
+      { error: "Ошибка входа" },
+      { status: 500 }
+    );
+  }
+}
 
     // ================= ADMIN LOGOUT =================
 
