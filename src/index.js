@@ -24,6 +24,58 @@ export default {
           );
         }
 
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+
+    // ================= ADMIN AUTH =================
+
+    if (path === "/api/admin/login" && method === "POST") {
+      try {
+        const body = await request.json();
+        const password = String(body.password || "");
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const rateKey = "admin-login:" + ip;
+
+        const attempts =
+          await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
+
+        if (attempts.count >= 10) {
+          return Response.json(
+            { error: "Слишком много попыток. Попробуй позже." },
+            { status: 429 }
+          );
+        }
+
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+
+    // ================= ADMIN AUTH =================
+
+    if (path === "/api/admin/login" && method === "POST") {
+      try {
+        const body = await request.json();
+        const password = String(body.password || "");
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const rateKey = "admin-login:" + ip;
+
+        const attempts =
+          await env.MAIXT_OPINIONS.get(rateKey, "json") || { count: 0 };
+
+        if (attempts.count >= 10) {
+          return Response.json(
+            { error: "Слишком много попыток. Попробуй позже." },
+            { status: 429 }
+          );
+        }
+
 console.log("ADMIN_PASSWORD exists:", !!env.ADMIN_PASSWORD);
         console.error("ADMIN AUTH: secret is missing");
   return Response.json(
@@ -36,6 +88,23 @@ if (password !== env.ADMIN_PASSWORD) {
   console.error("ADMIN AUTH: password mismatch");
   await env.MAIXT_OPINIONS.put(
             rateKey,
+            JSON.stringify({ count: attempts.count + 1 }),
+            { expirationTtl: 300 }
+          );
+
+          return Response.json(
+            { error: "Неверный пароль" },
+            { status: 401 }
+          );
+        }
+
+        await env.MAIXT_OPINIONS.delete(rateKey);
+
+        const token = await createSession(env);
+
+
+        const token = await createSession(env);
+
             JSON.stringify({ count: attempts.count + 1 }),
             { expirationTtl: 300 }
           );
