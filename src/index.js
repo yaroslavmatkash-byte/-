@@ -250,8 +250,8 @@ export default {
         for (const key of list.keys) {
           const data = await env.MAIXT_OPINIONS.get(key.name, "json");
 
-          if (data && data.status === "published") {
-            games.push({
+if (data && (!data.status || data.status === "published")) {
+  games.push({
               game: data.game,
               title: data.videoTitle,
               image: data.image,
@@ -274,8 +274,8 @@ export default {
         const slug = decodeURIComponent(path.slice("/api/opinions/".length)).toLowerCase();
         const data = await env.MAIXT_OPINIONS.get("game:" + slug, "json");
 
-        if (!data || data.status !== "published") {
-          return Response.json({ error: "Мнение не найдено" }, { status: 404 });
+if (!data || (data.status && data.status !== "published")) {
+  return Response.json({ error: "Мнение не найдено" }, { status: 404 });
         }
 
         return Response.json(data);
