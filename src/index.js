@@ -551,44 +551,31 @@ if (!uploadResult.content?.sha) {
           encodeURIComponent(env.GITHUB_REPO) +
           "/contents/" +
           photo.filePath.split("/").map(encodeURIComponent).join("/");
+const deleted = await fetch(githubUrl, {
+  method: "DELETE",
+  headers: {
+    "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json",
+    "User-Agent": "Maixtogram/1.0"
+  },
+  body: JSON.stringify({
+    message: "Maixtogram: delete " + photo.filePath,
+    sha: photo.sha,
+    branch: env.GITHUB_BRANCH
+  })
+});
 
-        const deleted = await fetch(githubUrl, {
-          method: "DELETE",
-          headers: {
-            "Authorization": "Bearer " + env.GITHUB_TOKEN,
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json",
-            "User-Agent": "Maixtogram"
-          },
-          body: JSON.stringify({
-            message: "Maixtogram: delete " + photo.filePath,
-            sha: photo.sha,
-            branch: env.GITHUB_BRANCH
-          })
-        });
+if (!deleted.ok) {
+  const errorText = await deleted.text();
+  console.error("GITHUB DELETE ERROR:", deleted.status, errorText);
 
-        if (!deleted.ok) {
-          console.error("GITHUB DELETE ERROR:", await deleted.text());
-          return Response.json(
-            { error: "GitHub не смог удалить фотографию" },
-            { status: 502 }
-          );
-        }
-
-        await env.MAIXT_COMMENTS.delete(key);
-
-        return Response.json({ success: true });
-
-      } catch (error) {
-        console.error("GRAM DELETE ERROR:", error);
-        return Response.json(
-          { error: "Ошибка удаления фотографии" },
-          { status: 500 }
-        );
-      }
-    }
-
+  return Response.json(
+    { error: `GitHub отказал (HTTP ${deleted.status}): ${errorText}` },
+    { status: 502 }
+  );
+}
     // ============ КОНЕЦ УПРАВЛЕНИЯ ФОТО ============
 
     // ================= МАЙКСТОГРАМ: РЕАКЦИИ =================
