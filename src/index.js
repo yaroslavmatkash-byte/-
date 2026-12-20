@@ -598,7 +598,16 @@ export default {
 
         const photoId = url.searchParams.get("photoId");
 
-        if (!gramPhotoIds.includes(photoId)) {
+        if (
+  !gramPhotoIds.includes(photoId) &&
+  !/^[a-f0-9-]{36}$/i.test(photoId || "") ||
+  (
+    !gramPhotoIds.includes(photoId) &&
+    !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
+  )
+) {
+  return Response.json({ error: "Фото не найдено" }, { status: 404 });
+}
           return Response.json({ error: "Фото не найдено" }, { status: 404 });
         }
 
@@ -642,7 +651,16 @@ export default {
         const visitorId = String(body.visitorId || "");
         const reaction = String(body.reaction || "");
 
-        if (!gramPhotoIds.includes(photoId)) {
+        if (
+  !gramPhotoIds.includes(photoId) &&
+  !/^[a-f0-9-]{36}$/i.test(photoId || "") ||
+  (
+    !gramPhotoIds.includes(photoId) &&
+    !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
+  )
+) {
+  return Response.json({ error: "Фото не найдено" }, { status: 404 });
+}
           return Response.json({ error: "Фото не найдено" }, { status: 404 });
         }
 
