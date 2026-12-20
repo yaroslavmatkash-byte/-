@@ -130,7 +130,148 @@ export default {
           return Response.json({ success: true });
         }
       }
+      // ================= МАЙКСТОГРАМ: УПРАВЛЕНИЕ ФОТО =================
 
+      // Список фотографий в админке.
+      if (path === "/api/admin/gram/photos" && method === "GET") {
+        const photos = await getOpinionRecords(env.MAIXT_COMMENTS, "gram:photo:");
+        photos.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        return Response.json({ photos });
+      }
+
+      // Загрузка новой фотографии в GitHub.
+      if (path === "/api/admin/gram/upload" && method === "POST") {
+        try {
+          if (!env.MAIXT_COMMENTS) {
+            return Response.json({ error: "KV MAIXT_COMMENTS не подключён." }, { status: 500 });
+          }
+
+          if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_BRANCH) {
+            return Response.json({ error: "Не настроены GitHub Secrets или Variables." }, { status: 500 });
+          }
+
+          const body = await request.json();
+          const title = String(body.title || "").trim();
+          const description = String(body.description || "").trim();
+          const content = String(body.content || "").trim();
+          const mime = String(body.mime || "").toLowerCase();
+
+          if (!title || !content) {
+            return Response.json({ error: "Укажи название и выбери фотографию." }, { status: 400 });
+          }
+
+          if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+            return Response.json({ error: "Поддерживаются только JPG, PNG и WEBP." }, { status: 400 });
+          }
+
+          if (!/^[A-Za-z0-9+/=]+$/.test(content) || content.length > 5600000) {
+            return Response.json({ error: "Файл слишком большой или имеет неверный формат." }, { status: 400 });
+          }
+
+          const id = crypto.randomUUID();
+          const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+          const filename = `${id}.${extension}`;
+          const githubPath = `maixt_site/assets/${filename}`;
+          const githubUrl = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/${githubPath}`;
+
+          const uploadResponse = await fetch(githubUrl, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `Добавлена фотография Майкстограма`,
+              content,
+              branch: env.GITHUB_BRANCH
+            })
+          });
+
+          const uploadResult = await uploadResponse.json();
+
+          if (!uploadResponse.ok) {
+            return Response.json({
+              error: uploadResult.message || "GitHub не смог загрузить фотографию."
+            }, { status: 502 });
+          }
+
+          const photo = {
+            id,
+            title,
+            description,
+            src: `/assets/${filename}`,
+            githubPath,
+            sha: uploadResult.content?.sha || "",
+            createdAt: new Date().toISOString()
+          };
+
+          await env.MAIXT_COMMENTS.put("gram:photo:" + id, JSON.stringify(photo));
+
+          return Response.json({ success: true, photo });
+        } catch (error) {
+          return Response.json({ error: "Ошибка загрузки: " + error.message }, { status: 500 });
+        }
+      }
+
+      // Удаление фотографии из Майкстограма и GitHub.
+      if (path.startsWith("/api/admin/gram/photos/") && method === "DELETE") {
+        try {
+          if (!env.MAIXT_COMMENTS) {
+            return Response.json({ error: "KV MAIXT_COMMENTS не подключён." }, { status: 500 });
+          }
+
+          if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_BRANCH) {
+            return Response.json({ error: "Не настроены GitHub Secrets или Variables." }, { status: 500 });
+          }
+
+          const id = safePathPart(path, "/api/admin/gram/photos/");
+          if (!id || !isUuid(id)) {
+            return Response.json({ error: "Неверный ID фотографии." }, { status: 400 });
+          }
+
+          const key = "gram:photo:" + id;
+          const photo = await env.MAIXT_COMMENTS.get(key, "json");
+
+          if (!photo) {
+            return Response.json({ error: "Фотография не найдена." }, { status: 404 });
+          }
+
+          if (photo.githubPath && photo.sha) {
+            const githubUrl = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/${photo.githubPath}`;
+
+            const deleteResponse = await fetch(githubUrl, {
+              method: "DELETE",
+              headers: {
+                "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                message: "Удалена фотография Майкстограма",
+                sha: photo.sha,
+                branch: env.GITHUB_BRANCH
+              })
+            });
+
+            if (!deleteResponse.ok) {
+              const result = await deleteResponse.json();
+              return Response.json({
+                error: result.message || "GitHub не смог удалить фотографию."
+              }, { status: 502 });
+            }
+          }
+
+          await env.MAIXT_COMMENTS.delete(key);
+          return Response.json({ success: true });
+        } catch (error) {
+          return Response.json({ error: "Ошибка удаления: " + error.message }, { status: 500 });
+        }
+      }
+
+      // ================= КОНЕЦ УПРАВЛЕНИЯ ФОТО =================
       // Список уже опубликованных мнений.
       if (path === "/api/admin/published" && method === "GET") {
         const opinions = await getOpinionRecords(env.MAIXT_OPINIONS, "game:");
