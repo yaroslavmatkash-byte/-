@@ -1,108 +1,395 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#07152f">
-<title>Панель Майкста</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#07152f;color:#fff;font-family:Arial,sans-serif;min-height:100vh}
-button,input,textarea{font:inherit}button{cursor:pointer}.container{max-width:1100px;margin:auto;padding:35px 20px 70px}
-header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:35px;flex-wrap:wrap}
-.brand{font-size:25px;font-weight:900;letter-spacing:1px}.brand small{display:block;color:#8da4c9;font-size:10px;letter-spacing:3px}
-h1{font-size:34px;margin:0 0 10px}h2{font-size:23px}.muted{color:#91a5c5;line-height:1.6}
-.panel{background:#102344;border:1px solid #ffffff15;border-radius:18px;padding:24px;margin-bottom:22px}
-.login{max-width:430px;margin:100px auto}input,textarea{width:100%;padding:14px;border-radius:10px;border:1px solid #ffffff25;background:#071a36;color:white;margin:8px 0 18px;outline:none}
-textarea{resize:vertical;min-height:110px;line-height:1.5}label{font-size:12px;font-weight:bold;color:#a8bddb}
-.btn{border:0;border-radius:10px;padding:13px 19px;font-weight:bold;color:white;background:#ff4545}.btn:hover{filter:brightness(1.12)}
-.btn.secondary{background:#263e60}.btn.danger{background:#a83240}.btn.green{background:#168b5a}
-.actions,.top-actions,.tabs{display:flex;gap:10px;flex-wrap:wrap}.hidden{display:none!important}.status{color:#a8bddb;margin-top:15px;line-height:1.5}
-.item{display:grid;grid-template-columns:150px 1fr;gap:18px;padding:18px 0;border-bottom:1px solid #ffffff15}
-.item img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#071a36}.item h3{margin:0 0 8px}
-.item small{color:#91a5c5}.editor{margin-top:20px}.editor-actions{margin-top:20px}.tab.active{background:#ff4545}
-@media(max-width:600px){.item{grid-template-columns:1fr}.item img{max-width:240px}h1{font-size:27px}.panel{padding:18px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админка — МАЙКСТ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 25px;
+      color: #fff;
+      background: #080d19;
+      font-family: Manrope, sans-serif;
+    }
+    .wrap { max-width: 1050px; margin: auto; }
+    h1, h2 { font-family: "Russo One", sans-serif; }
+    h1 { color: #55aaff; }
+    .panel {
+      background: #111b2d;
+      border: 1px solid #263957;
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #354b6d;
+      border-radius: 9px;
+      background: #091323;
+      color: white;
+      font: inherit;
+      margin-top: 7px;
+      margin-bottom: 15px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    label { display: block; font-weight: 700; }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 12px 18px;
+      margin: 4px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 800;
+      color: white;
+      background: #1877e8;
+    }
+    button:hover { filter: brightness(1.15); }
+    button.secondary { background: #34445e; }
+    button.danger { background: #bd3445; }
+    button.green { background: #168b58; }
+    .hidden { display: none !important; }
+    .muted { color: #9eb0ca; }
+    .message { margin: 12px 0; color: #ffc66b; white-space: pre-wrap; }
+    .item {
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+      background: #0a1425;
+      border: 1px solid #263957;
+    }
+    .item h3 { margin: 0 0 7px; }
+    .tabs { margin-bottom: 15px; }
+    .tabs button.active { background: #55aaff; color: #06101e; }
+    .actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    @media(max-width:600px) {
+      body { padding: 12px; }
+      .panel { padding: 15px; }
+    }
+  </style>
 </head>
 <body>
-<div class="container">
-<header><div class="brand">МАЙКСТ<small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div><button class="btn secondary hidden" id="logoutBtn">Выйти</button></header>
-<section class="panel login" id="loginPanel">
-<h1>Вход в панель</h1><p class="muted">Управление мнениями об играх.</p>
-<form id="loginForm"><label for="password">ПАРОЛЬ АДМИНИСТРАТОРА</label><input id="password" type="password" autocomplete="current-password" required><button class="btn" type="submit">ВОЙТИ →</button></form>
-<p class="status" id="loginStatus"></p></section>
+<div class="wrap">
+  <div class="top">
+    <h1>МАЙКСТ — АДМИНКА</h1>
+    <a href="/" style="color:#75baff">На сайт</a>
+  </div>
 
-<main id="dashboard" class="hidden">
-<section class="panel">
-<h1>Мнения Майкста</h1>
-<p class="muted">Создавай мнения сам. Никакого автоматического сканирования и генерации ИИ — на сайте публикуется только то, что ты написал.</p>
-<div class="top-actions"><button class="btn" id="newBtn">＋ СОЗДАТЬ МНЕНИЕ</button><button class="btn secondary" id="refreshBtn">↻ ОБНОВИТЬ</button></div>
-<p class="status" id="mainStatus"></p></section>
+  <section id="loginPanel" class="panel">
+    <h2>Вход</h2>
+    <label for="password">Пароль администратора</label>
+    <input id="password" type="password" placeholder="Введи пароль">
+    <button id="loginButton">Войти</button>
+    <div id="loginMessage" class="message"></div>
+  </section>
 
-<section class="panel"><div class="tabs"><button class="btn tab active" id="draftTab">Черновики</button><button class="btn secondary tab" id="publishedTab">Опубликованные</button></div>
-<h2 id="listHeading">Черновики <span id="itemCount"></span></h2><div id="items"><p class="muted">Загружаю...</p></div></section>
+  <main id="adminPanel" class="hidden">
+    <section class="panel">
+      <div class="top">
+        <h2>Мои мнения</h2>
+        <button class="secondary" id="logoutButton">Выйти</button>
+      </div>
+      <p class="muted">Здесь ты сам создаёшь, редактируешь и публикуешь мнения об играх. Никакой автоматической генерации.</p>
+      <button id="newButton">＋ Создать мнение</button>
+      <div class="tabs">
+        <button id="draftsTab" class="active">Черновики</button>
+        <button id="publishedTab" class="secondary">Опубликованные</button>
+      </div>
+      <div id="listMessage" class="message"></div>
+      <div id="items"></div>
+    </section>
 
-<section class="panel hidden" id="editor">
-<h2 id="editorHeading">Новое мнение</h2><p class="muted" id="editorHint">Заполни поля и сохрани мнение как черновик.</p>
-<label for="game">НАЗВАНИЕ ИГРЫ *</label><input id="game" maxlength="100" placeholder="Например, Minecraft">
-<label for="videoTitle">НАЗВАНИЕ РОЛИКА (НЕОБЯЗАТЕЛЬНО)</label><input id="videoTitle" maxlength="180" placeholder="Как называется видео на YouTube">
-<label for="videoUrl">ССЫЛКА НА РОЛИК (НЕОБЯЗАТЕЛЬНО)</label><input id="videoUrl" type="url" placeholder="https://www.youtube.com/watch?v=...">
-<label for="image">ССЫЛКА НА ОБЛОЖКУ (НЕОБЯЗАТЕЛЬНО)</label><input id="image" type="url" placeholder="https://...">
-<label for="liked">👍 ЧТО ПОНРАВИЛОСЬ</label><textarea id="liked" placeholder="Каждый пункт с новой строки"></textarea>
-<label for="disliked">👎 ЧТО НЕ ПОНРАВИЛОСЬ</label><textarea id="disliked" placeholder="Каждый пункт с новой строки"></textarea>
-<label for="summary">🧠 ОБЩЕЕ ВПЕЧАТЛЕНИЕ *</label><textarea id="summary" maxlength="5000" placeholder="Твоё личное мнение об игре..."></textarea>
-<div class="editor-actions actions"><button class="btn green" id="saveBtn">СОХРАНИТЬ ЧЕРНОВИК</button><button class="btn" id="publishBtn">✓ ОПУБЛИКОВАТЬ</button><button class="btn secondary hidden" id="updatePublishedBtn">СОХРАНИТЬ ИЗМЕНЕНИЯ</button><button class="btn secondary" id="cancelBtn">ОТМЕНА</button></div>
-<p class="status" id="editorStatus"></p></section>
-</main></div>
+    <section id="editor" class="panel hidden">
+      <h2 id="editorTitle">Новое мнение</h2>
+      <input id="editId" type="hidden">
+      <input id="editSlug" type="hidden">
+      <input id="editType" type="hidden" value="draft">
+
+      <label for="game">Название игры *</label>
+      <input id="game" maxlength="100" placeholder="Например, Minecraft">
+
+      <label for="videoTitle">Название видео (необязательно)</label>
+      <input id="videoTitle" maxlength="180" placeholder="Например, Я прошёл Minecraft...">
+
+      <label for="videoUrl">Ссылка на видео (необязательно)</label>
+      <input id="videoUrl" type="url" placeholder="https://youtube.com/watch?v=...">
+
+      <label for="image">Ссылка на обложку (необязательно)</label>
+      <input id="image" type="url" placeholder="https://...">
+
+      <label for="liked">Что понравилось? (каждый пункт с новой строки)</label>
+      <textarea id="liked" placeholder="Интересный мир&#10;Хорошая музыка&#10;Забавные моменты"></textarea>
+
+      <label for="disliked">Что не понравилось? (каждый пункт с новой строки)</label>
+      <textarea id="disliked" placeholder="Некоторые баги&#10;Сложное управление"></textarea>
+
+      <label for="summary">Моё мнение об игре *</label>
+      <textarea id="summary" style="min-height:190px" placeholder="Напиши здесь своё мнение..."></textarea>
+
+      <div class="actions">
+        <button id="saveButton">Сохранить черновик</button>
+        <button class="green" id="publishButton">Опубликовать</button>
+        <button class="secondary" id="cancelButton">Отмена</button>
+      </div>
+      <div id="editorMessage" class="message"></div>
+    </section>
+  </main>
+</div>
+
 <script>
-const $=id=>document.getElementById(id);
-let current=null, view="drafts";
-async function api(path,options={}) {
- const response=await fetch(path,{...options,credentials:"same-origin",headers:{...(options.body?{"Content-Type":"application/json"}:{}),...options.headers}});
- const data=await response.json().catch(()=>({}));
- if(response.status===401&&path!=="/api/admin/login"){showLogin();throw new Error("Сессия закончилась. Войди снова.");}
- if(!response.ok)throw new Error(data.error||"Ошибка сервера");
- return data;
-}
-function showLogin(){$("dashboard").classList.add("hidden");$("editor").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("logoutBtn").classList.add("hidden");}
-function showDashboard(){$("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");loadItems();}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginStatus").textContent="Проверяю пароль...";try{await api("/api/admin/login",{method:"POST",body:JSON.stringify({password:$("password").value})});const check=await api("/api/admin/status",{cache:"no-store"});if(!check.authenticated)throw new Error("Вход не подтверждён сервером.");$("password").value="";$("loginStatus").textContent="";showDashboard();}catch(err){$("loginStatus").textContent=err.message;}});
-$("logoutBtn").addEventListener("click",async()=>{try{await api("/api/admin/logout",{method:"POST"});}finally{showLogin();}});
-async function checkSession(){try{await api("/api/admin/status");showDashboard();}catch{showLogin();}}
-function setView(next){view=next;$("draftTab").classList.toggle("active",view==="drafts");$("publishedTab").classList.toggle("active",view==="published");$("draftTab").classList.toggle("secondary",view!=="drafts");$("publishedTab").classList.toggle("secondary",view!=="published");$("listHeading").childNodes[0].textContent=view==="drafts"?"Черновики ":"Опубликованные ";$("editor").classList.add("hidden");current=null;loadItems();}
-$("draftTab").addEventListener("click",()=>setView("drafts"));$("publishedTab").addEventListener("click",()=>setView("published"));
-function addText(parent,tag,text,className){const el=document.createElement(tag);el.textContent=text||"";if(className)el.className=className;parent.append(el);return el;}
-async function loadItems(){
- const host=$("items");host.replaceChildren();addText(host,"p","Загружаю...","muted");
- try{
-  const data=await api(view==="drafts"?"/api/admin/drafts":"/api/admin/published");
-  const entries=view==="drafts"?(data.drafts||[]):(data.opinions||[]);
-  $("itemCount").textContent="("+entries.length+")";host.replaceChildren();
-  if(!entries.length){addText(host,"p",view==="drafts"?"Черновиков пока нет. Нажми «Создать мнение».":"Опубликованных мнений пока нет.","muted");return;}
-  entries.forEach(entry=>{
-   const card=document.createElement("article");card.className="item";
-   const img=document.createElement("img");img.src=entry.image||"";img.alt="Обложка игры";img.loading="lazy";img.referrerPolicy="no-referrer";img.onerror=()=>{img.style.display="none";};
-   const body=document.createElement("div");addText(body,"h3",entry.game||"Без названия");
-   if(entry.videoTitle)addText(body,"p",entry.videoTitle,"muted");
-   if(entry.summary)addText(body,"p",entry.summary.slice(0,180)+(entry.summary.length>180?"…":""),"muted");
-   const meta=entry.published||entry.createdAt||"";if(meta)addText(body,"small",new Date(meta).toLocaleString("ru-RU"));
-   const actions=document.createElement("div");actions.className="actions";
-   const edit=document.createElement("button");edit.className="btn secondary";edit.textContent="Редактировать";edit.addEventListener("click",()=>openEditor(entry));
-   const remove=document.createElement("button");remove.className="btn danger";remove.textContent="Удалить";remove.addEventListener("click",()=>deleteEntry(entry));
-   actions.append(edit,remove);body.append(actions);card.append(img,body);host.append(card);
+const $ = id => document.getElementById(id);
+let currentTab = "drafts";
+let currentItems = [];
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    }
   });
- }catch(err){host.replaceChildren();addText(host,"p",err.message,"status");}
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
+  return data;
 }
-function openEditor(entry){current={...entry,kind:view};$("editorHeading").textContent=view==="drafts"?"Редактирование черновика":"Редактирование опубликованного мнения";$("editorHint").textContent=view==="drafts"?"Можно сохранить изменения или опубликовать мнение.":"Изменения сразу появятся на сайте.";
- $("game").value=entry.game||"";$("videoTitle").value=entry.videoTitle||"";$("videoUrl").value=entry.videoUrl||"";$("image").value=entry.image||"";$("liked").value=(entry.liked||[]).join("\n");$("disliked").value=(entry.disliked||[]).join("\n");$("summary").value=entry.summary||"";
- $("saveBtn").classList.toggle("hidden",view==="published");$("publishBtn").classList.toggle("hidden",view==="published");$("updatePublishedBtn").classList.toggle("hidden",view!=="published");$("editorStatus").textContent="";$("editor").classList.remove("hidden");$("editor").scrollIntoView({behavior:"smooth"});}
-function editorData(){return{game:$("game").value.trim(),videoTitle:$("videoTitle").value.trim(),videoUrl:$("videoUrl").value.trim(),image:$("image").value.trim(),liked:$("liked").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),disliked:$("disliked").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),summary:$("summary").value.trim()};}
-function validate(data){if(!data.game||!data.summary){$("editorStatus").textContent="Заполни название игры и общее впечатление.";return false;}return true;}
-$("newBtn").addEventListener("click",()=>{setView("drafts");current=null;openEditor({game:"",liked:[],disliked:[],summary:""});$("editorHeading").textContent="Новое мнение";$("editorHint").textContent="Создай своё мнение. Оно сохранится как черновик.";});
-async function saveDraft(){const data=editorData();if(!validate(data))return false;try{if(current?.id){await api("/api/admin/drafts/"+encodeURIComponent(current.id),{method:"PUT",body:JSON.stringify(data)});}else{const result=await api("/api/admin/drafts",{method:"POST",body:JSON.stringify(data)});current={...result.draft,kind:"drafts"};}$("editorStatus").textContent="Черновик сохранён!";await loadItems();return true;}catch(err){$("editorStatus").textContent=err.message;return false;}}
-$("saveBtn").addEventListener("click",saveDraft);
-$("publishBtn").addEventListener("click",async()=>{if(!validate(editorData()))return;if(!confirm("Опубликовать это мнение на сайте?"))return;try{if(!await saveDraft())return;await api("/api/admin/publish/"+encodeURIComponent(current.id),{method:"POST"});$("editorStatus").textContent="Мнение опубликовано!";current=null;$("editor").classList.add("hidden");await loadItems();}catch(err){$("editorStatus").textContent=err.message;}});
-$("updatePublishedBtn").addEventListener("click",async()=>{if(!current?.slug)return;const data=editorData();if(!validate(data))return;try{await api("/api/admin/published/"+encodeURIComponent(current.slug),{method:"PUT",body:JSON.stringify(data)});$("editorStatus").textContent="Опубликованное мнение обновлено!";await loadItems();}catch(err){$("editorStatus").textContent=err.message;}});
-$("cancelBtn").addEventListener("click",()=>{$("editor").classList.add("hidden");current=null;});
-async function deleteEntry(entry){if(!confirm("Удалить это мнение?"))return;try{const endpoint=view==="drafts"?"/api/admin/drafts/"+encodeURIComponent(entry.id):"/api/admin/published/"+encodeURIComponent(entry.slug);await api(endpoint,{method:"DELETE"});$("editor").classList.add("hidden");current=null;await loadItems();}catch(err){alert(err.message);}}
-$("refreshBtn").addEventListener("click",loadItems);checkSession();
-</script></body></html>
+
+function showMessage(id, text) {
+  $(id).textContent = text || "";
+}
+
+function showAdmin() {
+  $("loginPanel").classList.add("hidden");
+  $("adminPanel").classList.remove("hidden");
+  loadItems();
+}
+
+async function checkLogin() {
+  try {
+    await api("/api/admin/status");
+    showAdmin();
+  } catch {
+    $("loginPanel").classList.remove("hidden");
+    $("adminPanel").classList.add("hidden");
+  }
+}
+
+async function login() {
+  showMessage("loginMessage", "Проверяю пароль...");
+  try {
+    await api("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ password: $("password").value })
+    });
+    $("password").value = "";
+    showMessage("loginMessage", "");
+    showAdmin();
+  } catch (error) {
+    showMessage("loginMessage", error.message);
+  }
+}
+
+async function logout() {
+  try { await api("/api/admin/logout", { method: "POST" }); } catch {}
+  $("adminPanel").classList.add("hidden");
+  $("loginPanel").classList.remove("hidden");
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  $("draftsTab").classList.toggle("active", tab === "drafts");
+  $("publishedTab").classList.toggle("active", tab === "published");
+  $("draftsTab").classList.toggle("secondary", tab !== "drafts");
+  $("publishedTab").classList.toggle("secondary", tab !== "published");
+  $("editor").classList.add("hidden");
+  loadItems();
+}
+
+async function loadItems() {
+  showMessage("listMessage", "Загружаю...");
+  $("items").replaceChildren();
+
+  try {
+    const data = currentTab === "drafts"
+      ? await api("/api/admin/drafts")
+      : await api("/api/admin/published");
+
+    currentItems = currentTab === "drafts" ? (data.drafts || []) : (data.opinions || []);
+    showMessage("listMessage", currentItems.length ? "" : "Пока здесь ничего нет.");
+
+    for (const item of currentItems) {
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const title = document.createElement("h3");
+      title.textContent = item.game || "Без названия";
+
+      const date = document.createElement("p");
+      date.className = "muted";
+      date.textContent = item.published || item.createdAt || "";
+
+      const description = document.createElement("p");
+      description.textContent = (item.summary || "").slice(0, 180);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const edit = document.createElement("button");
+      edit.textContent = "Редактировать";
+      edit.onclick = () => openEditor(item);
+
+      const remove = document.createElement("button");
+      remove.textContent = "Удалить";
+      remove.className = "danger";
+      remove.onclick = () => deleteItem(item);
+
+      actions.append(edit, remove);
+
+      if (currentTab === "drafts") {
+        const publish = document.createElement("button");
+        publish.textContent = "Опубликовать";
+        publish.className = "green";
+        publish.onclick = () => publishDraft(item);
+        actions.append(publish);
+      }
+
+      card.append(title, date, description, actions);
+      $("items").append(card);
+    }
+  } catch (error) {
+    showMessage("listMessage", error.message);
+  }
+}
+
+function openEditor(item = null) {
+  $("editor").classList.remove("hidden");
+  $("editorTitle").textContent = item ? "Редактирование мнения" : "Новое мнение";
+  $("editId").value = item?.id || "";
+  $("editSlug").value = item?.slug || "";
+  $("editType").value = item?.status === "published" ? "published" : "draft";
+
+  $("game").value = item?.game || "";
+  $("videoTitle").value = item?.videoTitle || item?.title || "";
+  $("videoUrl").value = item?.videoUrl || "";
+  $("image").value = item?.image || "";
+  $("liked").value = Array.isArray(item?.liked) ? item.liked.join("\n") : (item?.liked || "");
+  $("disliked").value = Array.isArray(item?.disliked) ? item.disliked.join("\n") : (item?.disliked || "");
+  $("summary").value = item?.summary || "";
+
+  $("publishButton").classList.toggle("hidden", $("editType").value === "published");
+  showMessage("editorMessage", "");
+  $("editor").scrollIntoView({ behavior: "smooth" });
+}
+
+function collectForm() {
+  return {
+    game: $("game").value.trim(),
+    videoTitle: $("videoTitle").value.trim(),
+    videoUrl: $("videoUrl").value.trim(),
+    image: $("image").value.trim(),
+    liked: $("liked").value,
+    disliked: $("disliked").value,
+    summary: $("summary").value.trim()
+  };
+}
+
+async function saveDraft() {
+  const body = collectForm();
+  if (!body.game || !body.summary) {
+    showMessage("editorMessage", "Заполни название игры и своё мнение.");
+    return;
+  }
+
+  try {
+    const id = $("editId").value;
+    if ($("editType").value === "published") {
+      const slug = $("editSlug").value;
+      await api("/api/admin/published/" + encodeURIComponent(slug), {
+        method: "PUT", body: JSON.stringify(body)
+      });
+      showMessage("editorMessage", "Изменения сохранены!");
+    } else if (id) {
+      await api("/api/admin/drafts/" + encodeURIComponent(id), {
+        method: "PUT", body: JSON.stringify(body)
+      });
+      showMessage("editorMessage", "Черновик сохранён!");
+    } else {
+      await api("/api/admin/drafts", {
+        method: "POST", body: JSON.stringify(body)
+      });
+      showMessage("editorMessage", "Черновик создан!");
+      clearEditor();
+    }
+    await loadItems();
+  } catch (error) {
+    showMessage("editorMessage", error.message);
+  }
+}
+
+async function publishDraft(item) {
+  if (!confirm(`Опубликовать мнение «${item.game}»?`)) return;
+  try {
+    await api("/api/admin/publish/" + encodeURIComponent(item.id), { method: "POST" });
+    showMessage("listMessage", "Мнение опубликовано!");
+    await loadItems();
+  } catch (error) {
+    showMessage("listMessage", error.message);
+  }
+}
+
+async function deleteItem(item) {
+  if (!confirm(`Удалить мнение «${item.game}»? Это действие нельзя отменить.`)) return;
+  try {
+    const path = currentTab === "drafts"
+      ? "/api/admin/drafts/" + encodeURIComponent(item.id)
+      : "/api/admin/published/" + encodeURIComponent(item.slug);
+    await api(path, { method: "DELETE" });
+    await loadItems();
+  } catch (error) {
+    showMessage("listMessage", error.message);
+  }
+}
+
+function clearEditor() {
+  $("editId").value = "";
+  $("editSlug").value = "";
+  $("editType").value = "draft";
+  $("game").value = "";
+  $("videoTitle").value = "";
+  $("videoUrl").value = "";
+  $("image").value = "";
+  $("liked").value = "";
+  $("disliked").value = "";
+  $("summary").value = "";
+}
+
+$("loginButton").addEventListener("click", login);
+$("password").addEventListener("keydown", event => {
+  if (event.key === "Enter") login();
+});
+$("logoutButton").addEventListener("click", logout);
+$("newButton").addEventListener("click", () => openEditor());
+$("draftsTab").addEventListener("click", () => setTab("drafts"));
+$("publishedTab").addEventListener("click", () => setTab("published"));
+$("saveButton").addEventListener("click", saveDraft);
+$("publishButton").addEventListener("click", async () => {
+  if ($("editType").value === "published") return;
+  await saveDraft();
+  if (!$("editId").value) return;
+  const item = currentItems.find(x => x.id === $("editId").value);
+  if (item) await publishDraft(item);
+});
+$("cancelButton").addEventListener("click", () => $("editor").classList.add("hidden"));
+
+checkLogin();
+</script>
+</body>
+</html>
