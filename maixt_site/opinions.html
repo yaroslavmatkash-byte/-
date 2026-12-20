@@ -1,46 +1,50 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Мнения Майкста об играх</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
+
   <style>
-    .opinions-library {
+    .opinions-library,
+    .opinion-page {
       max-width: 1100px;
       margin: 0 auto;
       padding: 40px 20px 80px;
     }
 
-    .opinions-library h1 {
+    .opinions-library h1,
+    .opinion-page .game-title {
       font-size: 2.4rem;
       margin-bottom: 8px;
     }
 
-    .opinions-library .subtitle {
+    .subtitle {
       color: #91a5c5;
-      margin-bottom: 40px;
+      margin-bottom: 35px;
     }
 
     .games-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 24px;
     }
 
     .game-card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.08);
       border-radius: 16px;
       overflow: hidden;
-      transition: transform 0.2s ease, border-color 0.2s ease;
       display: flex;
       flex-direction: column;
+      transition: .2s;
     }
 
     .game-card:hover {
       transform: translateY(-4px);
-      border-color: rgba(255, 69, 69, 0.4);
+      border-color: rgba(255,69,69,.5);
     }
 
     .game-card img {
@@ -55,7 +59,7 @@
       display: flex;
       flex-direction: column;
       flex-grow: 1;
-      gap: 10px;
+      gap: 12px;
     }
 
     .game-card h3 {
@@ -63,18 +67,22 @@
       font-size: 1.25rem;
     }
 
-    .game-card .video-title {
+    .video-title {
       color: #91a5c5;
-      font-size: 0.9rem;
-      line-height: 1.4;
+      font-size: .9rem;
+      line-height: 1.5;
     }
 
-    .game-card .read-btn {
-      margin-top: auto;
+    .read-btn,
+    .video-link {
       color: #ff4545;
       font-weight: 700;
       text-decoration: none;
-      font-size: 0.95rem;
+    }
+
+    .read-btn {
+      margin-top: auto;
+      cursor: pointer;
     }
 
     .back-link {
@@ -85,7 +93,7 @@
     }
 
     .back-link:hover {
-      color: #fff;
+      color: white;
     }
 
     #opinionsStatus {
@@ -93,35 +101,21 @@
       margin-bottom: 20px;
     }
 
-    /* Страница одного мнения */
     .opinion-page {
       max-width: 800px;
-      margin: 0 auto;
-      padding: 40px 20px 80px;
-    }
-
-    .opinion-page .game-title {
-      font-size: 2.2rem;
-      margin-bottom: 6px;
-    }
-
-    .opinion-page .video-link {
-      color: #ff4545;
-      text-decoration: none;
-      font-weight: 600;
     }
 
     .opinion-block {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.08);
       border-radius: 16px;
       padding: 24px;
-      margin-top: 30px;
+      margin-top: 24px;
     }
 
     .opinion-block h3 {
       margin-top: 0;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .opinion-block ul {
@@ -130,45 +124,79 @@
     }
 
     .opinion-block li {
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       line-height: 1.5;
     }
 
     .liked h3 { color: #4ade80; }
     .disliked h3 { color: #f87171; }
     .summary h3 { color: #60a5fa; }
+
+    #summaryText {
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    @media(max-width:600px) {
+      .opinions-library h1,
+      .opinion-page .game-title {
+        font-size: 1.8rem;
+      }
+
+      .games-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .opinion-block {
+        padding: 18px;
+      }
+    }
   </style>
 </head>
+
 <body>
-  <div class="opinions-library" id="libraryView">
+
+  <main class="opinions-library" id="libraryView">
     <a href="/" class="back-link">← На главную</a>
+
     <h1>Мнения Майкста</h1>
-    <p class="subtitle">Библиотека впечатлений об играх на основе опубликованных роликов</p>
+    <p class="subtitle">
+      Библиотека впечатлений об играх на основе опубликованных роликов
+    </p>
 
     <p id="opinionsStatus">Загружаю мнения...</p>
     <div class="games-grid" id="gamesGrid"></div>
-  </div>
+  </main>
 
-  <div class="opinion-page" id="opinionView" style="display: none;">
-    <a href="#" class="back-link" id="backToLibrary">← К списку игр</a>
+  <main class="opinion-page" id="opinionView" hidden>
+    <a href="#" class="back-link" id="backToLibrary">
+      ← К списку игр
+    </a>
+
     <h1 class="game-title" id="gameTitle"></h1>
-    <a class="video-link" id="videoLink" target="_blank" rel="noopener">Смотреть ролик ↗</a>
 
-    <div class="opinion-block liked">
+    <a class="video-link"
+       id="videoLink"
+       target="_blank"
+       rel="noopener noreferrer">
+      Смотреть ролик ↗
+    </a>
+
+    <section class="opinion-block liked">
       <h3>👍 Что понравилось</h3>
       <ul id="likedList"></ul>
-    </div>
+    </section>
 
-    <div class="opinion-block disliked">
+    <section class="opinion-block disliked">
       <h3>👎 Что не понравилось</h3>
       <ul id="dislikedList"></ul>
-    </div>
+    </section>
 
-    <div class="opinion-block summary">
+    <section class="opinion-block summary">
       <h3>🧠 Общее впечатление</h3>
       <p id="summaryText"></p>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
     const libraryView = document.getElementById("libraryView");
@@ -176,83 +204,164 @@
     const gamesGrid = document.getElementById("gamesGrid");
     const status = document.getElementById("opinionsStatus");
 
-    async function loadGames() {
-      try {
-        const res = await fetch("/api/opinions", { cache: "no-store" });
-        const data = await res.json();
+    function createText(tag, className, value) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = value || "";
+      return element;
+    }
 
-        if (!data.games || data.games.length === 0) {
-          status.textContent = "Пока мнений нет. Они появятся автоматически после обработки роликов.";
+    function createList(elementId, items) {
+      const list = document.getElementById(elementId);
+      list.replaceChildren();
+
+      const values = Array.isArray(items) ? items : [];
+
+      if (!values.length) {
+        list.appendChild(createText("li", "", "Пока не указано"));
+        return;
+      }
+
+      values.forEach(item => {
+        list.appendChild(createText("li", "", item));
+      });
+    }
+
+    async function loadGames() {
+      status.textContent = "Загружаю мнения...";
+      gamesGrid.replaceChildren();
+
+      try {
+        const res = await fetch("/api/opinions", {
+          cache: "no-store"
+        });
+
+        if (!res.ok) {
+          throw new Error("Ошибка загрузки библиотеки");
+        }
+
+        const data = await res.json();
+        const games = Array.isArray(data.games) ? data.games : [];
+
+        if (!games.length) {
+          status.textContent =
+            "Пока мнений нет. Они появятся после обработки роликов.";
           return;
         }
 
         status.textContent = "";
-        gamesGrid.innerHTML = "";
 
-        data.games.forEach(game => {
+        games.forEach(game => {
           const card = document.createElement("article");
           card.className = "game-card";
-          card.innerHTML = `
-            <img src="${game.image || ''}" alt="${game.game}" loading="lazy">
-            <div class="game-card-body">
-              <h3>${game.game}</h3>
-              <div class="video-title">${game.title || ""}</div>
-              <a href="#" class="read-btn" data-slug="${game.slug}">Читать мнение →</a>
-            </div>
-          `;
+
+          if (game.image) {
+            const img = document.createElement("img");
+            img.src = game.image;
+            img.alt = game.game || "Игра";
+            img.loading = "lazy";
+            img.onerror = () => img.remove();
+            card.appendChild(img);
+          }
+
+          const body = document.createElement("div");
+          body.className = "game-card-body";
+
+          body.appendChild(
+            createText("h3", "", game.game || "Неизвестная игра")
+          );
+
+          body.appendChild(
+            createText("div", "video-title", game.title || "")
+          );
+
+          const link = createText(
+            "a",
+            "read-btn",
+            "Читать мнение →"
+          );
+
+          link.href = "#";
+          link.addEventListener("click", event => {
+            event.preventDefault();
+            openOpinion(game.slug);
+          });
+
+          body.appendChild(link);
+          card.appendChild(body);
           gamesGrid.appendChild(card);
         });
 
-        // Обработчики кликов
-        document.querySelectorAll(".read-btn").forEach(btn => {
-          btn.addEventListener("click", e => {
-            e.preventDefault();
-            openOpinion(btn.dataset.slug);
-          });
-        });
-
-      } catch (err) {
-        console.error(err);
-        status.textContent = "Не удалось загрузить мнения. Попробуй обновить страницу.";
+      } catch (error) {
+        console.error(error);
+        status.textContent =
+          "Не удалось загрузить мнения. Попробуй обновить страницу.";
       }
     }
 
     async function openOpinion(slug) {
+      if (!slug) return;
+
       try {
-        const res = await fetch(`/api/opinions/${slug}`);
-        if (!res.ok) throw new Error("Не найдено");
+        const res = await fetch(
+          `/api/opinions/${encodeURIComponent(slug)}`,
+          { cache: "no-store" }
+        );
+
+        if (!res.ok) {
+          throw new Error("Мнение не найдено");
+        }
 
         const data = await res.json();
 
-        document.getElementById("gameTitle").textContent = data.game;
+        document.getElementById("gameTitle").textContent =
+          data.game || "Неизвестная игра";
+
         const videoLink = document.getElementById("videoLink");
-        videoLink.href = data.videoUrl;
-        videoLink.textContent = data.videoTitle + " ↗";
 
-        const likedList = document.getElementById("likedList");
-        likedList.innerHTML = (data.liked || []).map(item => `<li>${item}</li>`).join("") || "<li>Пока не указано</li>";
+        videoLink.textContent =
+          (data.videoTitle || "Смотреть ролик") + " ↗";
 
-        const dislikedList = document.getElementById("dislikedList");
-        dislikedList.innerHTML = (data.disliked || []).map(item => `<li>${item}</li>`).join("") || "<li>Пока не указано</li>";
+        if (
+          typeof data.videoUrl === "string" &&
+          /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(data.videoUrl)
+        ) {
+          videoLink.href = data.videoUrl;
+          videoLink.hidden = false;
+        } else {
+          videoLink.removeAttribute("href");
+          videoLink.hidden = true;
+        }
 
-        document.getElementById("summaryText").textContent = data.summary || "Мнение формируется...";
+        createList("likedList", data.liked);
+        createList("dislikedList", data.disliked);
 
-        libraryView.style.display = "none";
-        opinionView.style.display = "block";
-        window.scrollTo(0, 0);
+        document.getElementById("summaryText").textContent =
+          data.summary || "Мнение пока не опубликовано.";
 
-      } catch (err) {
-        alert("Не удалось загрузить мнение");
+        libraryView.hidden = true;
+        opinionView.hidden = false;
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
+      } catch (error) {
+        console.error(error);
+        alert("Не удалось загрузить мнение.");
       }
     }
 
-    document.getElementById("backToLibrary").addEventListener("click", e => {
-      e.preventDefault();
-      opinionView.style.display = "none";
-      libraryView.style.display = "block";
-    });
+    document.getElementById("backToLibrary")
+      .addEventListener("click", event => {
+        event.preventDefault();
+
+        opinionView.hidden = true;
+        libraryView.hidden = false;
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
 
     loadGames();
   </script>
+
 </body>
 </html>
