@@ -4,37 +4,236 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Фото — МАЙКСТ</title>
+  <meta name="theme-color" content="#07152f">
+  <title>Майкстограм — МАЙКСТ</title>
   <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      background: #07101f;
+      color: white;
+      margin: 0;
+      font-family: Manrope, sans-serif;
+    }
+
+    .gram-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #09172b;
+      border-bottom: 1px solid #203653;
+      padding: 15px 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .gram-logo {
+      font-family: "Russo One", sans-serif;
+      font-size: 25px;
+      color: #62b5ff;
+      text-decoration: none;
+    }
+
+    .gram-logo span { color: white; }
+
+    .gram-back {
+      color: white;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .gram-container {
+      max-width: 1050px;
+      margin: 35px auto;
+      padding: 0 18px;
+    }
+
+    .gram-profile {
+      display: flex;
+      align-items: center;
+      gap: 25px;
+      padding: 25px;
+      background: #101e34;
+      border: 1px solid #263d5e;
+      border-radius: 18px;
+      margin-bottom: 30px;
+    }
+
+    .gram-avatar {
+      width: 105px;
+      height: 105px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #3699ff;
+    }
+
+    .gram-profile h1 {
+      font-family: "Russo One", sans-serif;
+      margin: 0 0 8px;
+      font-size: 27px;
+    }
+
+    .gram-profile p {
+      color: #a9bdd7;
+      margin: 0;
+    }
+
+    .gram-section-title {
+      font-family: "Russo One", sans-serif;
+      font-size: 23px;
+      margin: 25px 0 18px;
+    }
+
+    .gram-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .gram-post {
+      overflow: hidden;
+      background: #101e34;
+      border: 1px solid #263d5e;
+      border-radius: 15px;
+    }
+
+    .gram-photo {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      cursor: pointer;
+      background: #091323;
+    }
+
+    .gram-post-info {
+      padding: 14px;
+    }
+
+    .gram-post-info h3 {
+      font-size: 15px;
+      margin: 0 0 7px;
+    }
+
+    .gram-post-info p {
+      color: #a9bdd7;
+      font-size: 13px;
+      margin: 0;
+    }
+
+    .gram-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 13px;
+    }
+
+    .gram-actions button {
+      background: #1b304d;
+      border: 1px solid #355274;
+      color: white;
+      padding: 9px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .gram-actions button:hover {
+      background: #285184;
+    }
+
+    .gram-empty {
+      color: #a9bdd7;
+      text-align: center;
+      padding: 35px;
+      grid-column: 1 / -1;
+    }
+
+    .gram-lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000e;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .gram-lightbox.open { display: flex; }
+
+    .gram-lightbox img {
+      max-width: 90%;
+      max-height: 85vh;
+      object-fit: contain;
+      border-radius: 12px;
+    }
+
+    .gram-close {
+      position: absolute;
+      top: 20px;
+      right: 25px;
+      font-size: 35px;
+      background: none;
+      border: 0;
+      color: white;
+      cursor: pointer;
+    }
+
+    @media(max-width:650px) {
+      .gram-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .gram-profile { padding: 16px; gap: 15px; }
+      .gram-avatar { width: 75px; height: 75px; }
+      .gram-profile h1 { font-size: 21px; }
+      .gram-post-info { padding: 10px; }
+    }
+
+    @media(max-width:380px) {
+      .gram-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
+
 <body>
 
-<header class="topbar">
-  <a class="brand" href="index.html">
-    <span class="brand-mark">М</span>
-    <span>МАЙКСТ<small>ФОТО</small></span>
+<header class="gram-header">
+  <a href="photos.html" class="gram-logo">
+    МАЙКСТ<span>ОГРАМ</span>
   </a>
-  <a class="secondary-btn" href="index.html">← НА ГЛАВНУЮ</a>
+  <a href="index.html" class="gram-back">← НА САЙТ</a>
 </header>
 
-<main class="photos-page">
-  <div class="section-heading">
+<main class="gram-container">
+
+  <section class="gram-profile">
+    <img class="gram-avatar"
+         src="assets/аватарка кринж.png"
+         alt="МАЙКСТ">
+
     <div>
-      <span class="eyebrow">МОЯ ФОТОЛЕНТА</span>
-      <h2>Фото <em>МАЙКСТА</em></h2>
+      <h1>МАЙКСТ</h1>
+      <p>Официальный Майкстограм</p>
+      <p>Фотографии, моменты и жизнь канала.</p>
     </div>
-    <p>Разные моменты из жизни канала.</p>
+  </section>
+
+  <h2 class="gram-section-title">ФОТОГРАФИИ</h2>
+
+  <div class="gram-grid" id="photoGrid">
+    <div class="gram-empty">Загружаем фотографии...</div>
   </div>
 
-  <div class="photo-grid" id="photoGrid"></div>
 </main>
 
-<div class="lightbox" id="photoLightbox">
-  <button class="lightbox-close" id="closePhoto">×</button>
+<div class="gram-lightbox" id="photoLightbox">
+  <button class="gram-close" id="closePhoto">×</button>
   <img id="largePhoto" alt="">
-  <p id="photoCaption"></p>
 </div>
 
 <script src="photos.js"></script>
+
 </body>
 </html>
