@@ -188,14 +188,31 @@ export default {
             })
           });
 
-          const uploadResult = await uploadResponse.json();
+const uploadText = await uploadResponse.text();
 
-          if (!uploadResponse.ok) {
-            return Response.json({
-              error: uploadResult.message || "GitHub не смог загрузить фотографию."
-            }, { status: 502 });
-          }
+let uploadResult = {};
 
+try {
+  uploadResult = JSON.parse(uploadText);
+} catch {
+  uploadResult = { message: uploadText };
+}
+
+if (!uploadResponse.ok) {
+  console.error("GITHUB UPLOAD ERROR:", uploadResponse.status, uploadText);
+
+  return Response.json({
+    error: `GitHub отказал (HTTP ${uploadResponse.status}): ${
+      uploadResult.message || "Неизвестная ошибка"
+    }`
+  }, { status: 502 });
+}
+
+if (!uploadResult.content?.sha) {
+  return Response.json({
+    error: "GitHub не подтвердил сохранение фотографии."
+  }, { status: 502 });
+}
           const photo = {
             id,
             title,
