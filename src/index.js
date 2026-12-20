@@ -1,4 +1,3 @@
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -237,8 +236,7 @@ export default {
           if (!photo) {
             return Response.json({ error: "Фотография не найдена." }, { status: 404 });
           }
-
-          if (photo.githubPath && photo.sha) {
+                    if (photo.githubPath && photo.sha) {
             const githubUrl = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/${photo.githubPath}`;
 
             const deleteResponse = await fetch(githubUrl, {
@@ -478,8 +476,7 @@ export default {
             branch: env.GITHUB_BRANCH
           })
         });
-
-        const uploadData = await upload.json();
+                const uploadData = await upload.json();
 
         if (!upload.ok) {
           console.error("GITHUB UPLOAD ERROR:", uploadData);
@@ -654,15 +651,16 @@ export default {
         const reaction = String(body.reaction || "");
 
         if (
-  !gramPhotoIds.includes(photoId) &&
-  !/^[a-f0-9-]{36}$/i.test(photoId || "") ||
-  (
-    !gramPhotoIds.includes(photoId) &&
-    !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
-  )
-) {
-  return Response.json({ error: "Фото не найдено" }, { status: 404 });
-}
+          !gramPhotoIds.includes(photoId) &&
+          !/^[a-f0-9-]{36}$/i.test(photoId || "")
+        ) {
+          return Response.json({ error: "Фото не найдено" }, { status: 404 });
+        }
+
+        if (
+          !gramPhotoIds.includes(photoId) &&
+          !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
+        ) {
           return Response.json({ error: "Фото не найдено" }, { status: 404 });
         }
 
@@ -754,7 +752,6 @@ export default {
     return env.ASSETS.fetch(request);
   }
 };
-
 async function getOpinionRecords(kv, prefix) {
   const records = [];
   let cursor;
