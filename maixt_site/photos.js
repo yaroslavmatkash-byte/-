@@ -1,5 +1,10 @@
 
-const photos = [
+// ==========================================
+// МАЙКСТОГРАМ — АВТОМАТИЧЕСКАЯ ГАЛЕРЕЯ
+// ==========================================
+
+// Старые фотографии — сохраняем!
+const defaultPhotos = [
   {
     id: "avatar",
     src: "assets/аватарка кринж.png",
@@ -50,104 +55,209 @@ const photos = [
   }
 ];
 
+// Все фотографии
+let photos = [...defaultPhotos];
+
 const grid = document.getElementById("photoGrid");
 const lightbox = document.getElementById("photoLightbox");
 const largePhoto = document.getElementById("largePhoto");
 
+const reactions = {};
+
+// ID посетителя
 const visitorId = (() => {
   let id = localStorage.getItem("maixtogram_visitor");
+
   if (!id) {
     id = crypto.randomUUID();
     localStorage.setItem("maixtogram_visitor", id);
   }
+
   return id;
 })();
 
-const reactions = {};
+// ==========================================
+// ЗАГРУЗКА НОВЫХ ФОТОГРАФИЙ
+// ==========================================
+
+async function loadUploadedPhotos() {
+  try {
+    const response = await fetch("/api/gram/photos");
+
+    if (!response.ok) {
+      throw new Error("Не удалось получить фотографии");
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data.photos)) {
+      throw new Error("Неверный формат ответа сервера");
+    }
+
+    // Сначала новые фотографии
+    const uploadedPhotos = data.photos
+      .filter(photo =>
+        photo &&
+        typeof photo.id === "string" &&
+        typeof photo.src === "string" &&
+        photo.id.trim() &&
+        photo.src.trim()
+      )
+      .map(photo => ({
+        id: photo.id,
+        src: photo.src,
+        title: photo.title || "Фото Майкста",
+        description: photo.description || ""
+      }));
+
+    // Убираем дубликаты и сохраняем старые фотографии
+    const existingIds = new Set(defaultPhotos.map(p => p.id));
+
+    const newPhotos = uploadedPhotos.filter(photo => {
+      if (existingIds.has(photo.id)) return false;
+
+      existingIds.add(photo.id);
+      return true;
+    });
+
+    photos = [...newPhotos, ...defaultPhotos];
+
+    console.log("Майкстограм: фотографии загружены!", photos);
+
+  } catch (error) {
+    console.error("Ошибка загрузки фотографий:", error);
+
+    // Даже при ошибке старые фотографии останутся
+    photos = [...defaultPhotos];
+  }
+
+  renderPhotos();
+}
+
+// ==========================================
+// СОЗДАНИЕ ФОТОГАЛЕРЕИ
+// ==========================================
 
 function renderPhotos() {
   if (!grid) return;
 
-  grid.innerHTML = photos.map(photo => `
-    <article class="gram-post">
-      <img
-        class="gram-photo"
-        src="${photo.src}"
-        alt="${photo.title}"
-        loading="lazy"
-        data-photo="${photo.id}"
-      >
+  grid.replaceChildren();
 
-      <div class="gram-post-info">
-        <h3>${photo.title}</h3>
-        <p>${photo.description}</p>
+  photos.forEach(photo => {
+    const article = document.createElement("article");
+    article.className = "gram-post";
 
-        <div class="gram-actions">
-          <button data-reaction="like" data-id="${photo.id}">
-            ❤️ <span id="likes-${photo.id}">0</span>
-          </button>
+    const image = document.createElement("img");
+    image.className = "gram-photo";
+    image.src = photo.src;
+    image.alt = photo.title;
+    image.loading = "lazy";
+    image.dataset.photo = photo.id;
 
-          <button data-reaction="dislike" data-id="${photo.id}">
-            👎 <span id="dislikes-${photo.id}">0</span>
-          </button>
-        </div>
-      </div>
-    </article>
-  `).join("");
+    const info = document.createElement("div");
+    info.className = "gram-post-info";
+
+    const heading = document.createElement("h3");
+    heading.textContent = photo.title;
+
+    const description = document.createElement("p");
+    description.textContent = photo.description;
+
+    const actions = document.createElement("div");
+    actions.className = "gram-actions";
+
+    const likeButton = document.createElement("button");
+    likeButton.type = "button";
+    likeButton.dataset.reaction = "like";
+    likeButton.dataset.id = photo.id;
+    likeButton.innerHTML = `❤️ <span id="likes-${photo.id}">0</span>`;
+
+    const dislikeButton = document.createElement("button");
+    dislikeButton.type = "button";
+    dislikeButton.dataset.reaction = "dislike";
+    dislikeButton.dataset.id = photo.id;
+    dislikeButton.innerHTML = `👎 <span id="dislikes-${photo.id}">0</span>`;
+
+    actions.append(likeButton, dislikeButton);
+    info.append(heading, description, actions);
+    article.append(image, info);
+
+    grid.append(article);
+  });
 
   loadReactions();
 }
 
+// ==========================================
+// ЗАГРУЗКА ЛАЙКОВ И ДИЗЛАЙКОВ
+// ==========================================
+
 async function loadReactions() {
-  for (const photo of photos) {
+  await Promise.all(photos.map(async photo => {
     try {
       const response = await fetch(
         `/api/gram/reactions?photoId=${encodeURIComponent(photo.id)}`
       );
 
-      if (!response.ok) continue;
+      if (!response.ok) return;
 
       const data = await response.json();
 
-      document.getElementById(`likes-${photo.id}`).textContent =
-        data.likes ?? 0;
+      const likes = document.getElementById(`likes-${photo.id}`);
+      const dislikes = document.getElementById(`dislikes-${photo.id}`);
 
-      document.getElementById(`dislikes-${photo.id}`).textContent =
-        data.dislikes ?? 0;
+      if (likes) likes.textContent = data.likes ?? 0;
+      if (dislikes) dislikes.textContent = data.dislikes ?? 0;
 
       reactions[photo.id] = data;
+
     } catch (error) {
-      console.error("Не удалось загрузить реакции:", error);
+      console.error("Ошибка загрузки реакций:", error);
     }
-  }
+  }));
 }
 
+// ==========================================
+// КЛИКИ ПО ГАЛЕРЕЕ
+// ==========================================
+
 grid?.addEventListener("click", async event => {
+
+  // Открытие фотографии
   const image = event.target.closest(".gram-photo");
 
   if (image) {
     const photo = photos.find(p => p.id === image.dataset.photo);
+
     if (!photo || !lightbox || !largePhoto) return;
 
     largePhoto.src = photo.src;
     largePhoto.alt = photo.title;
+
     lightbox.classList.add("open");
     lightbox.setAttribute("aria-hidden", "false");
+
     return;
   }
 
+  // Лайки и дизлайки
   const button = event.target.closest("button[data-reaction]");
+
   if (!button) return;
 
   const photoId = button.dataset.id;
   const reaction = button.dataset.reaction;
+
+  if (!photos.some(p => p.id === photoId)) return;
 
   button.disabled = true;
 
   try {
     const response = await fetch("/api/gram/reaction", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
         photoId,
         reaction,
@@ -161,36 +271,56 @@ grid?.addEventListener("click", async event => {
 
     const data = await response.json();
 
-    document.getElementById(`likes-${photoId}`).textContent =
-      data.likes ?? 0;
+    const likes = document.getElementById(`likes-${photoId}`);
+    const dislikes = document.getElementById(`dislikes-${photoId}`);
 
-    document.getElementById(`dislikes-${photoId}`).textContent =
-      data.dislikes ?? 0;
+    if (likes) likes.textContent = data.likes ?? 0;
+    if (dislikes) dislikes.textContent = data.dislikes ?? 0;
+
+    reactions[photoId] = data;
 
   } catch (error) {
-    alert("Реакции пока не подключены. Следующий шаг — настройка Worker.");
     console.error(error);
+    alert("Не удалось сохранить реакцию. Попробуй позже.");
+
   } finally {
     button.disabled = false;
   }
 });
+
+// ==========================================
+// ЗАКРЫТИЕ ПРОСМОТРА ФОТОГРАФИЙ
+// ==========================================
 
 function closePhoto() {
   if (!lightbox) return;
 
   lightbox.classList.remove("open");
   lightbox.setAttribute("aria-hidden", "true");
-  if (largePhoto) largePhoto.src = "";
+
+  if (largePhoto) {
+    largePhoto.src = "";
+  }
 }
 
-document.getElementById("closePhoto")?.addEventListener("click", closePhoto);
+document
+  .getElementById("closePhoto")
+  ?.addEventListener("click", closePhoto);
 
 lightbox?.addEventListener("click", event => {
-  if (event.target === lightbox) closePhoto();
+  if (event.target === lightbox) {
+    closePhoto();
+  }
 });
 
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closePhoto();
+  if (event.key === "Escape") {
+    closePhoto();
+  }
 });
 
-renderPhotos();
+// ==========================================
+// ЗАПУСК МАЙКСТОГРАМА
+// ==========================================
+
+loadUploadedPhotos();
