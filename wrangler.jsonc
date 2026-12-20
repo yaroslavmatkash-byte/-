@@ -24,6 +24,10 @@
     }
   ],
 
-  "vars": {},
+  "vars": {
+  "GITHUB_OWNER": "yaroslavmatkash-byte",
+  "GITHUB_REPO": "-",
+  "GITHUB_BRANCH": "main"
+},
   "triggers": { "crons": ["0 */6 * * *"] }
 }
