@@ -36,6 +36,7 @@
       margin-top: 7px;
       margin-bottom: 15px;
     }
+    input[type="file"] { cursor: pointer; }
     textarea { min-height: 110px; resize: vertical; }
     label { display: block; font-weight: 700; }
     button {
@@ -50,6 +51,7 @@
       background: #1877e8;
     }
     button:hover { filter: brightness(1.15); }
+    button:disabled { opacity: .6; cursor: wait; }
     button.secondary { background: #34445e; }
     button.danger { background: #bd3445; }
     button.green { background: #168b58; }
@@ -68,6 +70,31 @@
     .tabs button.active { background: #55aaff; color: #06101e; }
     .actions { display: flex; flex-wrap: wrap; gap: 5px; }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .photo-card {
+      overflow: hidden;
+      background: #0a1425;
+      border: 1px solid #263957;
+      border-radius: 12px;
+    }
+    .photo-card img {
+      display: block;
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      background: #091323;
+    }
+    .photo-info { padding: 12px; }
+    .photo-info h3 { margin: 0 0 7px; overflow-wrap: anywhere; }
+    .photo-info p { color: #9eb0ca; font-size: 13px; overflow-wrap: anywhere; }
+    .photo-info button { margin: 0; }
+
     @media(max-width:600px) {
       body { padding: 12px; }
       .panel { padding: 15px; }
@@ -103,6 +130,26 @@
       </div>
       <div id="listMessage" class="message"></div>
       <div id="items"></div>
+    </section>
+
+    <section class="panel" id="photosPanel">
+      <h2>Фотографии Майкстограма</h2>
+      <p class="muted">Загружай фотографии с компьютера. Они появятся в галерее на сайте.</p>
+
+      <label for="photoFile">Выбери фотографию</label>
+      <input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
+
+      <label for="photoTitle">Название фотографии *</label>
+      <input id="photoTitle" maxlength="120" placeholder="Например, Новый аватар">
+
+      <label for="photoDescription">Описание</label>
+      <textarea id="photoDescription" maxlength="1000" placeholder="Расскажи немного об этой фотографии..."></textarea>
+
+      <button class="green" id="uploadPhotoButton">Загрузить фотографию</button>
+      <div id="photoMessage" class="message"></div>
+
+      <h3>Загруженные фотографии</h3>
+      <div id="photoItems" class="photo-grid"></div>
     </section>
 
     <section id="editor" class="panel hidden">
@@ -170,6 +217,7 @@ function showAdmin() {
   $("loginPanel").classList.add("hidden");
   $("adminPanel").classList.remove("hidden");
   loadItems();
+  loadPhotos();
 }
 
 async function checkLogin() {
@@ -268,6 +316,154 @@ async function loadItems() {
     showMessage("listMessage", error.message);
   }
 }
+
+/* ФОТОГРАФИИ МАЙКСТОГРАМА */
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      if (comma === -1) {
+        reject(new Error("Не удалось прочитать фотографию."));
+        return;
+      }
+      resolve(result.slice(comma + 1));
+    };
+
+    reader.onerror = () => reject(new Error("Не удалось прочитать файл."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadPhoto() {
+  const file = $("photoFile").files[0];
+  const title = $("photoTitle").value.trim();
+  const description = $("photoDescription").value.trim();
+  const button = $("uploadPhotoButton");
+
+  if (!file) {
+    showMessage("photoMessage", "Сначала выбери фотографию.");
+    return;
+  }
+
+  if (!title) {
+    showMessage("photoMessage", "Введи название фотографии.");
+    return;
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    showMessage("photoMessage", "Поддерживаются только JPG, PNG и WEBP.");
+    return;
+  }
+
+  if (file.size > 4 * 1024 * 1024) {
+    showMessage("photoMessage", "Файл слишком большой. Максимальный размер — 4 МБ.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Загружаю...";
+  showMessage("photoMessage", "Подготавливаю фотографию...");
+
+  try {
+    const content = await fileToBase64(file);
+
+    showMessage("photoMessage", "Отправляю фотографию на сайт...");
+
+    const result = await api("/api/admin/gram/upload", {
+      method: "POST",
+      body: JSON.stringify({
+        title,
+        description,
+        content,
+        mime: file.type
+      })
+    });
+
+    $("photoFile").value = "";
+    $("photoTitle").value = "";
+    $("photoDescription").value = "";
+
+    showMessage("photoMessage", "Фотография успешно загружена!");
+    await loadPhotos();
+  } catch (error) {
+    showMessage("photoMessage", "Ошибка загрузки: " + error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Загрузить фотографию";
+  }
+}
+
+async function loadPhotos() {
+  const container = $("photoItems");
+  container.replaceChildren();
+
+  showMessage("photoMessage", "Загружаю список фотографий...");
+
+  try {
+    const data = await api("/api/admin/gram/photos");
+    const photos = data.photos || [];
+
+    if (!photos.length) {
+      showMessage("photoMessage", "Пока нет загруженных фотографий.");
+      return;
+    }
+
+    showMessage("photoMessage", "");
+
+    for (const photo of photos) {
+      const card = document.createElement("article");
+      card.className = "photo-card";
+
+      const img = document.createElement("img");
+      img.src = photo.src;
+      img.alt = photo.title || "Фотография Майкстограма";
+      img.loading = "lazy";
+
+      const info = document.createElement("div");
+      info.className = "photo-info";
+
+      const title = document.createElement("h3");
+      title.textContent = photo.title || "Без названия";
+
+      const description = document.createElement("p");
+      description.textContent = photo.description || "Без описания";
+
+      const remove = document.createElement("button");
+      remove.className = "danger";
+      remove.textContent = "Удалить";
+      remove.addEventListener("click", () => deletePhoto(photo));
+
+      info.append(title, description, remove);
+      card.append(img, info);
+      container.append(card);
+    }
+  } catch (error) {
+    showMessage("photoMessage", "Не удалось загрузить фотографии: " + error.message);
+  }
+}
+
+async function deletePhoto(photo) {
+  if (!confirm(`Удалить фотографию «${photo.title || "Без названия"}»?`)) return;
+
+  try {
+    await api("/api/admin/gram/photos/" + encodeURIComponent(photo.id), {
+      method: "DELETE"
+    });
+
+    showMessage("photoMessage", "Фотография удалена.");
+    await loadPhotos();
+  } catch (error) {
+    showMessage("photoMessage", "Ошибка удаления: " + error.message);
+  }
+}
+
+/* РЕДАКТОР МНЕНИЙ */
 
 function openEditor(item = null) {
   $("editor").classList.remove("hidden");
@@ -388,6 +584,7 @@ $("publishButton").addEventListener("click", async () => {
   if (item) await publishDraft(item);
 });
 $("cancelButton").addEventListener("click", () => $("editor").classList.add("hidden"));
+$("uploadPhotoButton").addEventListener("click", uploadPhoto);
 
 checkLogin();
 </script>
