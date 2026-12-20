@@ -599,19 +599,21 @@ export default {
         const photoId = url.searchParams.get("photoId");
 
         if (
-  !gramPhotoIds.includes(photoId) &&
-  !/^[a-f0-9-]{36}$/i.test(photoId || "") ||
-  (
-    !gramPhotoIds.includes(photoId) &&
-    !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
-  )
-) {
-  return Response.json({ error: "Фото не найдено" }, { status: 404 });
-}
+          !gramPhotoIds.includes(photoId) &&
+          !/^[a-f0-9-]{36}$/i.test(photoId || "")
+        ) {
+          return Response.json({ error: "Фото не найдено" }, { status: 404 });
+        }
+
+        if (
+          !gramPhotoIds.includes(photoId) &&
+          !(await env.MAIXT_COMMENTS.get("gram:photo:" + photoId))
+        ) {
           return Response.json({ error: "Фото не найдено" }, { status: 404 });
         }
 
         const prefix = "gram:vote:" + photoId + ":";
+
         let cursor;
         let likes = 0;
         let dislikes = 0;
