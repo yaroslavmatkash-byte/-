@@ -238,6 +238,122 @@ export default {
       }
     }
 
+    // ================= МАЙКСТОГРАМ: РЕАКЦИИ =================
+
+    const gramPhotoIds = [
+      "avatar",
+      "preview-1",
+      "preview-2",
+      "preview-3",
+      "preview-4",
+      "preview-5",
+      "preview-6",
+      "preview-7"
+    ];
+
+    if (path === "/api/gram/reactions" && method === "GET") {
+      try {
+        if (!env.MAIXT_COMMENTS) {
+          throw new Error("KV MAIXT_COMMENTS не подключён");
+        }
+
+        const photoId = url.searchParams.get("photoId");
+
+        if (!gramPhotoIds.includes(photoId)) {
+          return Response.json({ error: "Фото не найдено" }, { status: 404 });
+        }
+
+        const prefix = "gram:vote:" + photoId + ":";
+        let cursor;
+        let likes = 0;
+        let dislikes = 0;
+
+        do {
+          const page = await env.MAIXT_COMMENTS.list({
+            prefix,
+            limit: 1000,
+            ...(cursor ? { cursor } : {})
+          });
+
+          for (const key of page.keys) {
+            const vote = await env.MAIXT_COMMENTS.get(key.name);
+
+            if (vote === "like") likes++;
+            if (vote === "dislike") dislikes++;
+          }
+
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+
+        return Response.json({ likes, dislikes });
+      } catch (error) {
+        console.error("GRAM REACTIONS ERROR:", error);
+        return Response.json({ error: "Ошибка загрузки реакций" }, { status: 500 });
+      }
+    }
+
+    if (path === "/api/gram/reaction" && method === "POST") {
+      try {
+        if (!env.MAIXT_COMMENTS) {
+          throw new Error("KV MAIXT_COMMENTS не подключён");
+        }
+
+        const body = await request.json();
+        const photoId = String(body.photoId || "");
+        const visitorId = String(body.visitorId || "");
+        const reaction = String(body.reaction || "");
+
+        if (!gramPhotoIds.includes(photoId)) {
+          return Response.json({ error: "Фото не найдено" }, { status: 404 });
+        }
+
+        if (!/^[a-f0-9-]{36}$/i.test(visitorId)) {
+          return Response.json({ error: "Неверный ID посетителя" }, { status: 400 });
+        }
+
+        if (!["like", "dislike"].includes(reaction)) {
+          return Response.json({ error: "Неверная реакция" }, { status: 400 });
+        }
+
+        const key = "gram:vote:" + photoId + ":" + visitorId;
+        const previous = await env.MAIXT_COMMENTS.get(key);
+
+        if (previous === reaction) {
+          await env.MAIXT_COMMENTS.delete(key);
+        } else {
+          await env.MAIXT_COMMENTS.put(key, reaction);
+        }
+
+        const prefix = "gram:vote:" + photoId + ":";
+        let cursor;
+        let likes = 0;
+        let dislikes = 0;
+
+        do {
+          const page = await env.MAIXT_COMMENTS.list({
+            prefix,
+            limit: 1000,
+            ...(cursor ? { cursor } : {})
+          });
+
+          for (const item of page.keys) {
+            const vote = await env.MAIXT_COMMENTS.get(item.name);
+            if (vote === "like") likes++;
+            if (vote === "dislike") dislikes++;
+          }
+
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+
+        return Response.json({ success: true, likes, dislikes });
+      } catch (error) {
+        console.error("GRAM VOTE ERROR:", error);
+        return Response.json({ error: "Не удалось сохранить реакцию" }, { status: 500 });
+      }
+    }
+
+    // ================= КОНЕЦ МАЙКСТОГРАМА =================
+
     // Комментарии сайта — прежняя логика.
     if (path === "/api/comments" && method === "GET") {
       try {
