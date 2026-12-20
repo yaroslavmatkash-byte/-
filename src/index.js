@@ -238,6 +238,204 @@ export default {
       }
     }
 
+    // ============ МАЙКСТОГРАМ: УПРАВЛЕНИЕ ФОТО ============
+
+    // Публичный список фотографий
+    if (path === "/api/gram/photos" && method === "GET") {
+      try {
+        const result = await getOpinionRecords(
+          env.MAIXT_COMMENTS,
+          "gram:photo:"
+        );
+
+        result.sort((a, b) =>
+          new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+
+        return Response.json({ photos: result });
+      } catch (error) {
+        console.error("GRAM PHOTOS:", error);
+        return Response.json({ photos: [] }, { status: 500 });
+      }
+    }
+
+    // Список фотографий в админке
+    if (path === "/api/admin/gram/photos" && method === "GET") {
+      const photos = await getOpinionRecords(
+        env.MAIXT_COMMENTS,
+        "gram:photo:"
+      );
+      return Response.json({ photos });
+    }
+
+    // Загрузка фотографии в GitHub
+    if (path === "/api/admin/gram/upload" && method === "POST") {
+      try {
+        if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER ||
+            !env.GITHUB_REPO || !env.GITHUB_BRANCH) {
+          return Response.json(
+            { error: "Не настроены GitHub Secrets или Variables" },
+            { status: 500 }
+          );
+        }
+
+        const body = await request.json();
+
+        const title = String(body.title || "").trim().slice(0, 100);
+        const description = String(body.description || "").trim().slice(0, 500);
+        const fileName = String(body.fileName || "")
+          .split(/[\\/]/).pop()
+          .replace(/[^a-zA-Z0-9._-]/g, "-")
+          .slice(0, 100);
+
+        const content = String(body.content || "");
+        const mime = String(body.mime || "");
+
+        if (!title || !fileName || !content) {
+          return Response.json(
+            { error: "Заполни название и выбери фотографию" },
+            { status: 400 }
+          );
+        }
+
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+          return Response.json(
+            { error: "Разрешены только JPG, PNG и WEBP" },
+            { status: 400 }
+          );
+        }
+
+        if (content.length > 5600000) {
+          return Response.json(
+            { error: "Фотография слишком большая. Максимум около 4 МБ" },
+            { status: 413 }
+          );
+        }
+
+        const id = crypto.randomUUID();
+        const safeName = id + "-" + fileName;
+        const githubPath = "maixt_site/assets/" + safeName;
+
+        const githubUrl =
+          "https://api.github.com/repos/" +
+          encodeURIComponent(env.GITHUB_OWNER) + "/" +
+          encodeURIComponent(env.GITHUB_REPO) +
+          "/contents/" + githubPath.split("/").map(encodeURIComponent).join("/");
+
+        const upload = await fetch(githubUrl, {
+          method: "PUT",
+          headers: {
+            "Authorization": "Bearer " + env.GITHUB_TOKEN,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "Maixtogram"
+          },
+          body: JSON.stringify({
+            message: "Maixtogram: upload " + safeName,
+            content,
+            branch: env.GITHUB_BRANCH
+          })
+        });
+
+        const uploadData = await upload.json();
+
+        if (!upload.ok) {
+          console.error("GITHUB UPLOAD ERROR:", uploadData);
+          return Response.json(
+            { error: "GitHub не принял фотографию. Проверь права токена." },
+            { status: 502 }
+          );
+        }
+
+        const photo = {
+          id,
+          title,
+          description,
+          src: "assets/" + safeName,
+          filePath: githubPath,
+          sha: uploadData.content.sha,
+          createdAt: new Date().toISOString()
+        };
+
+        await env.MAIXT_COMMENTS.put(
+          "gram:photo:" + id,
+          JSON.stringify(photo)
+        );
+
+        return Response.json({ success: true, photo });
+
+      } catch (error) {
+        console.error("GRAM UPLOAD ERROR:", error);
+        return Response.json(
+          { error: "Ошибка загрузки фотографии" },
+          { status: 500 }
+        );
+      }
+    }
+
+    // Удаление публикации
+    if (path.startsWith("/api/admin/gram/photos/") && method === "DELETE") {
+      try {
+        const id = path.slice("/api/admin/gram/photos/".length);
+
+        if (!/^[a-f0-9-]{36}$/i.test(id)) {
+          return Response.json({ error: "Неверный ID" }, { status: 400 });
+        }
+
+        const key = "gram:photo:" + id;
+        const photo = await env.MAIXT_COMMENTS.get(key, "json");
+
+        if (!photo) {
+          return Response.json({ error: "Фото не найдено" }, { status: 404 });
+        }
+
+        const githubUrl =
+          "https://api.github.com/repos/" +
+          encodeURIComponent(env.GITHUB_OWNER) + "/" +
+          encodeURIComponent(env.GITHUB_REPO) +
+          "/contents/" +
+          photo.filePath.split("/").map(encodeURIComponent).join("/");
+
+        const deleted = await fetch(githubUrl, {
+          method: "DELETE",
+          headers: {
+            "Authorization": "Bearer " + env.GITHUB_TOKEN,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "Maixtogram"
+          },
+          body: JSON.stringify({
+            message: "Maixtogram: delete " + photo.filePath,
+            sha: photo.sha,
+            branch: env.GITHUB_BRANCH
+          })
+        });
+
+        if (!deleted.ok) {
+          console.error("GITHUB DELETE ERROR:", await deleted.text());
+          return Response.json(
+            { error: "GitHub не смог удалить фотографию" },
+            { status: 502 }
+          );
+        }
+
+        await env.MAIXT_COMMENTS.delete(key);
+
+        return Response.json({ success: true });
+
+      } catch (error) {
+        console.error("GRAM DELETE ERROR:", error);
+        return Response.json(
+          { error: "Ошибка удаления фотографии" },
+          { status: 500 }
+        );
+      }
+    }
+
+    // ============ КОНЕЦ УПРАВЛЕНИЯ ФОТО ============
+
     // ================= МАЙКСТОГРАМ: РЕАКЦИИ =================
 
     const gramPhotoIds = [
