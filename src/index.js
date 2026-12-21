@@ -723,84 +723,141 @@ export default {
 
     // ================= КОНЕЦ МАЙКСТОГРАМА =================
 
-    // Комментарии сайта.
-    if (path === "/api/comments" && method === "GET") {
-      try {
-        if (!env.MAIXT_COMMENTS) {
-          throw new Error("KV MAIXT_COMMENTS не подключён");
-        }
+    // ================= КОММЕНТАРИИ САЙТА =================
 
-        const result = await env.MAIXT_COMMENTS.list({
-          prefix: "comment:",
-          limit: 100
-        });
-
-        const comments = await Promise.all(
-          result.keys.map(key => env.MAIXT_COMMENTS.get(key.name, "json"))
-        );
-
-        comments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-        return Response.json({
-          comments: comments.filter(Boolean)
-        });
-      } catch (error) {
-        return Response.json(
-          { error: "Не удалось загрузить комментарии" },
-          { status: 500 }
-        );
-      }
+if (path === "/api/comments" && method === "GET") {
+  try {
+    if (!env.MAIXT_COMMENTS) {
+      throw new Error("KV MAIXT_COMMENTS не подключён");
     }
 
-    if (path === "/api/comments" && method === "POST") {
-      try {
-        if (!env.MAIXT_COMMENTS) {
-          throw new Error("KV MAIXT_COMMENTS не подключён");
-        }
+    const result = await env.MAIXT_COMMENTS.list({
+      prefix: "comment:",
+      limit: 100
+    });
 
-        const body = await request.json();
-        const nickname = String(body.nickname || "").trim().slice(0, 24);
-        const message = String(body.message || "").trim().slice(0, 500);
+    const comments = await Promise.all(
+      result.keys.map(key =>
+        env.MAIXT_COMMENTS.get(key.name, "json")
+      )
+    );
 
-        if (nickname.length < 2 || message.length < 2) {
-          return Response.json(
-            { error: "Укажи ник и комментарий" },
-            { status: 400 }
-          );
-        }
+    const safeComments = comments.filter(comment => {
+      if (!comment) return false;
 
-        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        const rateKey = "rate:" + ip;
+      const nickname = normalizeCommentText(comment.nickname);
+      const message = String(comment.message || "");
 
-        if (await env.MAIXT_COMMENTS.get(rateKey)) {
-          return Response.json({ error: "Подожди немного" }, { status: 429 });
-        }
+      return !isBadComment(message) &&
+        !isImpersonation(nickname) &&
+        !containsLink(message);
+    });
 
-        const comment = {
-          nickname,
-          message,
-          createdAt: new Date().toISOString()
-        };
+    safeComments.sort(
+      (a, b) =>
+        new Date(b.createdAt) - new Date(a.createdAt)
+    );
 
-        const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
-
-        await env.MAIXT_COMMENTS.put(key, JSON.stringify(comment));
-        await env.MAIXT_COMMENTS.put(rateKey, "1", { expirationTtl: 60 });
-
-        return Response.json({ success: true, comment });
-      } catch (error) {
-        return Response.json({ error: error.message }, { status: 500 });
-      }
-    }
-
-    if (!env.ASSETS) {
-      return new Response("ASSETS binding не подключён", { status: 500 });
-    }
-
-    return env.ASSETS.fetch(request);
+    return Response.json({
+      comments: safeComments
+    });
+  } catch (error) {
+    return Response.json(
+      { error: "Не удалось загрузить комментарии" },
+      { status: 500 }
+    );
   }
-};
+}
 
+if (path === "/api/comments" && method === "POST") {
+  try {
+    if (!env.MAIXT_COMMENTS) {
+      throw new Error("KV MAIXT_COMMENTS не подключён");
+    }
+
+    const body = await request.json();
+
+    const nickname = String(body.nickname || "")
+      .trim()
+      .slice(0, 24);
+
+    const message = String(body.message || "")
+      .trim()
+      .slice(0, 500);
+
+    if (nickname.length < 2 || message.length < 2) {
+      return Response.json(
+        { error: "Укажи ник и комментарий" },
+        { status: 400 }
+      );
+    }
+
+    if (isImpersonation(normalizeCommentText(nickname))) {
+      return Response.json(
+        { error: "Этот ник зарезервирован администрацией сайта" },
+        { status: 403 }
+      );
+    }
+
+    if (isBadComment(message)) {
+      return Response.json(
+        { error: "Комментарий содержит запрещённые слова" },
+        { status: 400 }
+      );
+    }
+
+    if (containsLink(message)) {
+      return Response.json(
+        { error: "Ссылки в комментариях запрещены" },
+        { status: 400 }
+      );
+    }
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const rateKey = "rate:" + ip;
+
+    if (await env.MAIXT_COMMENTS.get(rateKey)) {
+      return Response.json(
+        { error: "Подожди немного перед следующим комментарием" },
+        { status: 429 }
+      );
+    }
+
+    const comment = {
+      nickname,
+      message,
+      createdAt: new Date().toISOString()
+    };
+
+    const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
+
+    await env.MAIXT_COMMENTS.put(
+      key,
+      JSON.stringify(comment)
+    );
+
+    await env.MAIXT_COMMENTS.put(
+      rateKey,
+      "1",
+      { expirationTtl: 60 }
+    );
+
+    return Response.json({
+      success: true,
+      comment
+    });
+
+  } catch (error) {
+    console.error("COMMENT ERROR:", error);
+
+    return Response.json(
+      { error: "Не удалось отправить комментарий" },
+      { status: 500 }
+    );
+  }
+}
+
+// ================= КОНЕЦ КОММЕНТАРИЕВ =================
 // ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
 
 async function getOpinionRecords(kv, prefix) {
@@ -1070,4 +1127,139 @@ function makeSlug(value) {
     .slice(0, 80);
 
   return slug || "game-" + crypto.randomUUID().slice(0, 8);
+}
+function normalizeCommentText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9]/gi, "");
+}
+
+function isImpersonation(nickname) {
+  const normalized = String(nickname || "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9]/gi, "");
+
+  const protectedNames = [
+    // Основной ник
+    "майкст",
+    "maixt",
+    "maikst",
+    "maykst",
+    "maist",
+
+    // Названия канала
+    "даэто майкст",
+    "даэтомайкст",
+    "каналмайкста",
+    "майкстканал",
+
+    // Администрация
+    "админ",
+    "администратор",
+    "admin",
+    "administrator",
+    "moderator",
+    "модератор",
+
+    // Варианты с добавлениями
+    "официальныймайкст",
+    "настоящиймайкст",
+    "майкстофициальный",
+    "майкстнастоящий"
+  ];
+
+  return protectedNames.some(name => {
+    const protectedName = name
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]/gi, "");
+
+    return normalized === protectedName ||
+      normalized.startsWith(protectedName);
+  });
+}
+function containsLink(message) {
+  return /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|discord\.gg\/|discord\.com\/invite\/)/i.test(message);
+}
+
+function isBadComment(message) {
+  const normalized = normalizeCommentText(message);
+
+  const badWords = [
+  // Русский мат
+  "хуй", "хуи", "хуя", "хуе", "хуё", "хуев", "хуёв",
+  "хуесос", "хуила", "хуеплет", "хуеплёт", "хуемразь",
+  "пизда", "пизды", "пиздец", "пиздеть", "пиздеж",
+  "пиздёж", "пиздобол", "пиздоболы", "пиздюк",
+  "пизданутый", "пизданутая",
+  "ебать", "ебаный", "ёбаный", "ебанутый",
+  "ебанутая", "еблан", "ебланы", "ебучий",
+  "ебучая", "ебучее", "ебучие", "ебало",
+  "ебальник", "заебал", "заебала", "заебали",
+  "заебись", "наебал", "наебать", "проебал",
+  "проебать", "выебон", "выебываться",
+  "блять", "блядь", "бля", "блядина",
+  "блядский", "блядская", "блядство",
+  "сука", "суки", "сукин", "сукины",
+  "мудила", "мудак", "мудаки", "мудозвон",
+  "долбоеб", "долбоёб", "долбоебка",
+  "гандон", "гондон", "мандa", "мандaвошка",
+  "залупа", "залупаться", "очко",
+  "шлюха", "шлюхи", "проститутка",
+  "пидор", "пидорас", "пидорасы",
+  "чмо", "говно", "говнюк", "говнючий",
+  "дерьмо", "жопа", "жопный",
+
+  // Оскорбления
+  "дебил", "дебилка", "дебилы",
+  "идиот", "идиоты", "кретин", "кретинка",
+  "тупица", "тупой", "тупая", "тупые",
+  "даун", "дауны", "имбецил",
+  "придурок", "придурки", "урод", "уроды",
+  "мразь", "мерзавец", "ничтожество",
+  "ублюдок", "выродок", "псих", "конченый",
+  "конченая", "отброс", "помойка",
+  "лох", "лохи", "лохушка", "лохотрон",
+  "клоун", "позорище", "неудачник",
+  "слабак", "тварь", "сволочь",
+  "скотина", "паразит", "гнида",
+  "уродина", "козел", "козёл",
+  "ссыкло", "трус", "задрот",
+
+  // Токсичные фразы
+  "сдохни", "сдохни уже", "заткнись",
+  "закрой рот", "никому не нужен",
+  "ты никто", "ты ничто", "иди нафиг",
+  "пошел нахуй", "пошёл нахуй",
+  "иди нахуй", "иди на хуй",
+  "пошел на хуй", "пошёл на хуй",
+  "отвали", "вали отсюда",
+  "тебя никто не любит",
+  "ты позор", "ты мусор",
+
+  // Английский мат
+  "fuck", "fucking", "fucker", "motherfucker",
+  "shit", "bullshit", "bitch", "bastard",
+  "asshole", "dick", "dickhead", "pussy",
+  "cunt", "whore", "slut", "damn",
+  "motherfucking", "jackass", "dumbass",
+
+  // Английские оскорбления
+  "idiot", "moron", "retard", "loser",
+  "stupid", "dumb", "scumbag", "trash",
+  "garbage", "worthless", "clown",
+  "shut up", "kill yourself",
+
+  // Распространённые варианты
+  "xуй", "xyй", "пizда", "pizda",
+  "ебaть", "eбать", "бл*ть", "бл**ь",
+  "х*й", "х**", "п*зда", "п**да",
+  "е6ать", "6лять", "су4ка"
+];
+
+  return badWords.some(word =>
+    normalized.includes(normalizeCommentText(word))
+  );
 }
