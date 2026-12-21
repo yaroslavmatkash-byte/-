@@ -1258,9 +1258,9 @@ function isBadComment(message) {
   "х*й", "х**", "п*зда", "п**да",
   "е6ать", "6лять", "су4ка"
 ];
-
-    return badWords.some(word =>
+  return badWords.some(word =>
     normalized.includes(normalizeCommentText(word))
   );
+}
   }
-};
+}};
