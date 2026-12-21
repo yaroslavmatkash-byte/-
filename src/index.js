@@ -1,4 +1,3 @@
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -725,542 +724,538 @@ export default {
 
     // ================= КОММЕНТАРИИ САЙТА =================
 
-if (path === "/api/comments" && method === "GET") {
-  try {
-    if (!env.MAIXT_COMMENTS) {
-      throw new Error("KV MAIXT_COMMENTS не подключён");
+    if (path === "/api/comments" && method === "GET") {
+      try {
+        if (!env.MAIXT_COMMENTS) {
+          throw new Error("KV MAIXT_COMMENTS не подключён");
+        }
+
+        const result = await env.MAIXT_COMMENTS.list({
+          prefix: "comment:",
+          limit: 100
+        });
+
+        const comments = await Promise.all(
+          result.keys.map(key =>
+            env.MAIXT_COMMENTS.get(key.name, "json")
+          )
+        );
+
+        const safeComments = comments.filter(comment => {
+          if (!comment) return false;
+
+          const nickname = normalizeCommentText(comment.nickname);
+          const message = String(comment.message || "");
+
+          return !isBadComment(message) &&
+            !isImpersonation(nickname) &&
+            !containsLink(message);
+        });
+
+        safeComments.sort(
+          (a, b) =>
+            new Date(b.createdAt) - new Date(a.createdAt)
+        );
+
+        return Response.json({
+          comments: safeComments
+        });
+      } catch (error) {
+        return Response.json(
+          { error: "Не удалось загрузить комментарии" },
+          { status: 500 }
+        );
+      }
     }
 
-    const result = await env.MAIXT_COMMENTS.list({
-      prefix: "comment:",
-      limit: 100
-    });
+    if (path === "/api/comments" && method === "POST") {
+      try {
+        if (!env.MAIXT_COMMENTS) {
+          throw new Error("KV MAIXT_COMMENTS не подключён");
+        }
 
-    const comments = await Promise.all(
-      result.keys.map(key =>
-        env.MAIXT_COMMENTS.get(key.name, "json")
-      )
-    );
+        const body = await request.json();
 
-    const safeComments = comments.filter(comment => {
-      if (!comment) return false;
+        const nickname = String(body.nickname || "")
+          .trim()
+          .slice(0, 24);
 
-      const nickname = normalizeCommentText(comment.nickname);
-      const message = String(comment.message || "");
+        const message = String(body.message || "")
+          .trim()
+          .slice(0, 500);
 
-      return !isBadComment(message) &&
-        !isImpersonation(nickname) &&
-        !containsLink(message);
-    });
+        if (nickname.length < 2 || message.length < 2) {
+          return Response.json(
+            { error: "Укажи ник и комментарий" },
+            { status: 400 }
+          );
+        }
 
-    safeComments.sort(
-      (a, b) =>
-        new Date(b.createdAt) - new Date(a.createdAt)
-    );
+        if (isImpersonation(normalizeCommentText(nickname))) {
+          return Response.json(
+            { error: "Этот ник зарезервирован администрацией сайта" },
+            { status: 403 }
+          );
+        }
 
-    return Response.json({
-      comments: safeComments
-    });
-  } catch (error) {
-    return Response.json(
-      { error: "Не удалось загрузить комментарии" },
-      { status: 500 }
-    );
-  }
-}
+        if (isBadComment(message)) {
+          return Response.json(
+            { error: "Комментарий содержит запрещённые слова" },
+            { status: 400 }
+          );
+        }
 
-if (path === "/api/comments" && method === "POST") {
-  try {
-    if (!env.MAIXT_COMMENTS) {
-      throw new Error("KV MAIXT_COMMENTS не подключён");
+        if (containsLink(message)) {
+          return Response.json(
+            { error: "Ссылки в комментариях запрещены" },
+            { status: 400 }
+          );
+        }
+
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const rateKey = "rate:" + ip;
+
+        if (await env.MAIXT_COMMENTS.get(rateKey)) {
+          return Response.json(
+            { error: "Подожди немного перед следующим комментарием" },
+            { status: 429 }
+          );
+        }
+
+        const comment = {
+          nickname,
+          message,
+          createdAt: new Date().toISOString()
+        };
+
+        const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
+
+        await env.MAIXT_COMMENTS.put(
+          key,
+          JSON.stringify(comment)
+        );
+
+        await env.MAIXT_COMMENTS.put(
+          rateKey,
+          "1",
+          { expirationTtl: 60 }
+        );
+
+        return Response.json({
+          success: true,
+          comment
+        });
+
+      } catch (error) {
+        console.error("COMMENT ERROR:", error);
+
+        return Response.json(
+          { error: "Не удалось отправить комментарий" },
+          { status: 500 }
+        );
+      }
     }
 
-    const body = await request.json();
+    // ================= КОНЕЦ КОММЕНТАРИЕВ =================
+    // ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
 
-    const nickname = String(body.nickname || "")
-      .trim()
-      .slice(0, 24);
+    async function getOpinionRecords(kv, prefix) {
+      const records = [];
+      let cursor;
 
-    const message = String(body.message || "")
-      .trim()
-      .slice(0, 500);
+      do {
+        const page = await kv.list({
+          prefix,
+          limit: 1000,
+          ...(cursor ? { cursor } : {})
+        });
 
-    if (nickname.length < 2 || message.length < 2) {
-      return Response.json(
-        { error: "Укажи ник и комментарий" },
-        { status: 400 }
-      );
+        for (const key of page.keys) {
+          const value = await kv.get(key.name, "json");
+          if (value) records.push(value);
+        }
+
+        cursor = page.list_complete ? undefined : page.cursor;
+      } while (cursor);
+
+      return records;
     }
 
-    if (isImpersonation(normalizeCommentText(nickname))) {
-      return Response.json(
-        { error: "Этот ник зарезервирован администрацией сайта" },
-        { status: 403 }
-      );
+    function normalizeOpinion(body) {
+      return {
+        game: String(body.game || "").trim().slice(0, 100),
+        videoTitle: String(body.videoTitle || "").trim().slice(0, 180),
+        videoUrl: safeHttpUrl(body.videoUrl),
+        image: safeHttpUrl(body.image),
+        liked: cleanList(body.liked, 20),
+        disliked: cleanList(body.disliked, 20),
+        summary: String(body.summary || "").trim().slice(0, 5000)
+      };
     }
 
-    if (isBadComment(message)) {
-      return Response.json(
-        { error: "Комментарий содержит запрещённые слова" },
-        { status: 400 }
-      );
-    }
+    function safeHttpUrl(value) {
+      const raw = String(value || "").trim().slice(0, 1000);
 
-    if (containsLink(message)) {
-      return Response.json(
-        { error: "Ссылки в комментариях запрещены" },
-        { status: 400 }
-      );
-    }
-
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const rateKey = "rate:" + ip;
-
-    if (await env.MAIXT_COMMENTS.get(rateKey)) {
-      return Response.json(
-        { error: "Подожди немного перед следующим комментарием" },
-        { status: 429 }
-      );
-    }
-
-    const comment = {
-      nickname,
-      message,
-      createdAt: new Date().toISOString()
-    };
-
-    const key = "comment:" + Date.now() + ":" + crypto.randomUUID();
-
-    await env.MAIXT_COMMENTS.put(
-      key,
-      JSON.stringify(comment)
-    );
-
-    await env.MAIXT_COMMENTS.put(
-      rateKey,
-      "1",
-      { expirationTtl: 60 }
-    );
-
-    return Response.json({
-      success: true,
-      comment
-    });
-
-  } catch (error) {
-    console.error("COMMENT ERROR:", error);
-
-    return Response.json(
-      { error: "Не удалось отправить комментарий" },
-      { status: 500 }
-    );
-  }
-}
-
-// ================= КОНЕЦ КОММЕНТАРИЕВ =================
-// ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
-
-async function getOpinionRecords(kv, prefix) {
-  const records = [];
-  let cursor;
-
-  do {
-    const page = await kv.list({
-      prefix,
-      limit: 1000,
-      ...(cursor ? { cursor } : {})
-    });
-
-    for (const key of page.keys) {
-      const value = await kv.get(key.name, "json");
-      if (value) records.push(value);
-    }
-
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-
-  return records;
-}
-
-function normalizeOpinion(body) {
-  return {
-    game: String(body.game || "").trim().slice(0, 100),
-    videoTitle: String(body.videoTitle || "").trim().slice(0, 180),
-    videoUrl: safeHttpUrl(body.videoUrl),
-    image: safeHttpUrl(body.image),
-    liked: cleanList(body.liked, 20),
-    disliked: cleanList(body.disliked, 20),
-    summary: String(body.summary || "").trim().slice(0, 5000)
-  };
-}
-
-function safeHttpUrl(value) {
-  const raw = String(value || "").trim().slice(0, 1000);
-
-  if (!raw) return "";
-
-  try {
-    const url = new URL(raw);
-
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.toString()
-      : "";
-  } catch {
-    return "";
-  }
-}
-
-function cleanList(value, limit = 20) {
-  if (Array.isArray(value)) {
-    return value
-      .map(item => String(item).trim())
-      .filter(Boolean)
-      .slice(0, limit)
-      .map(item => item.slice(0, 500));
-  }
-
-  if (typeof value === "string") {
-    return value
-      .split(/\r?\n/)
-      .map(item => item.trim())
-      .filter(Boolean)
-      .slice(0, limit)
-      .map(item => item.slice(0, 500));
-  }
-
-  return [];
-}
-
-function safePathPart(path, prefix) {
-  try {
-    return decodeURIComponent(path.slice(prefix.length))
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, "");
-  } catch {
-    return "";
-  }
-}
-
-function isUuid(value) {
-  return /^[a-f0-9-]{36}$/i.test(value);
-}
-
-async function uniqueSlug(kv, game) {
-  const base = makeSlug(game);
-  let slug = base;
-  let index = 2;
-
-  while (await kv.get("game:" + slug)) {
-    slug = `${base}-${index++}`;
-  }
-
-  return slug;
-}
-
-async function createSession(env) {
-  const payload = btoa(JSON.stringify({
-    exp: Date.now() + 12 * 60 * 60 * 1000
-  }));
-
-  return payload + "." + await sign(payload, env.ADMIN_PASSWORD);
-}
-
-async function sign(value, secret) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(value)
-  );
-
-  return btoa(String.fromCharCode(...new Uint8Array(signature)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-async function checkSession(request, env) {
-  try {
-    if (!env.ADMIN_PASSWORD) return false;
-
-    const cookie = request.headers.get("Cookie") || "";
-    const token = cookie.match(/(?:^|;\s*)maixt_admin=([^;]+)/)?.[1];
-
-    if (!token) return false;
-
-    const [payload, signature] = token.split(".");
-
-    if (!payload || !signature) return false;
-
-    const expected = await sign(payload, env.ADMIN_PASSWORD);
-
-    if (signature !== expected) return false;
-
-    const data = JSON.parse(atob(payload));
-
-    return Number(data.exp) > Date.now();
-  } catch (error) {
-    console.error("SESSION ERROR:", error);
-    return false;
-  }
-}
-
-function decodeHtml(text) {
-  if (typeof text !== "string") return "";
-
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, code) => {
-      const n = Number(code);
+      if (!raw) return "";
 
       try {
-        return Number.isInteger(n) && n >= 0 && n <= 0x10FFFF
-          ? String.fromCodePoint(n)
+        const url = new URL(raw);
+
+        return url.protocol === "https:" || url.protocol === "http:"
+          ? url.toString()
           : "";
       } catch {
         return "";
       }
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => {
-      const n = parseInt(code, 16);
+    }
 
+    function cleanList(value, limit = 20) {
+      if (Array.isArray(value)) {
+        return value
+          .map(item => String(item).trim())
+          .filter(Boolean)
+          .slice(0, limit)
+          .map(item => item.slice(0, 500));
+      }
+
+      if (typeof value === "string") {
+        return value
+          .split(/\r?\n/)
+          .map(item => item.trim())
+          .filter(Boolean)
+          .slice(0, limit)
+          .map(item => item.slice(0, 500));
+      }
+
+      return [];
+    }
+
+    function safePathPart(path, prefix) {
       try {
-        return Number.isInteger(n) && n >= 0 && n <= 0x10FFFF
-          ? String.fromCodePoint(n)
-          : "";
+        return decodeURIComponent(path.slice(prefix.length))
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "");
       } catch {
         return "";
       }
-    });
-}
+    }
 
-async function getLatestVideos() {
-  const page = await fetch(
-    "https://www.youtube.com/@ДаЭтоМайкст",
-    { headers: { "User-Agent": "Mozilla/5.0" } }
-  );
+    function isUuid(value) {
+      return /^[a-f0-9-]{36}$/i.test(value);
+    }
 
-  if (!page.ok) {
-    throw new Error("Не удалось открыть YouTube");
+    async function uniqueSlug(kv, game) {
+      const base = makeSlug(game);
+      let slug = base;
+      let index = 2;
+
+      while (await kv.get("game:" + slug)) {
+        slug = `${base}-${index++}`;
+      }
+
+      return slug;
+    }
+
+    async function createSession(env) {
+      const payload = btoa(JSON.stringify({
+        exp: Date.now() + 12 * 60 * 60 * 1000
+      }));
+
+      return payload + "." + await sign(payload, env.ADMIN_PASSWORD);
+    }
+
+    async function sign(value, secret) {
+      const key = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+
+      const signature = await crypto.subtle.sign(
+        "HMAC",
+        key,
+        new TextEncoder().encode(value)
+      );
+
+      return btoa(String.fromCharCode(...new Uint8Array(signature)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    }
+
+    async function checkSession(request, env) {
+      try {
+        if (!env.ADMIN_PASSWORD) return false;
+
+        const cookie = request.headers.get("Cookie") || "";
+        const token = cookie.match(/(?:^|;\s*)maixt_admin=([^;]+)/)?.[1];
+
+        if (!token) return false;
+
+        const [payload, signature] = token.split(".");
+
+        if (!payload || !signature) return false;
+
+        const expected = await sign(payload, env.ADMIN_PASSWORD);
+
+        if (signature !== expected) return false;
+
+        const data = JSON.parse(atob(payload));
+
+        return Number(data.exp) > Date.now();
+      } catch (error) {
+        console.error("SESSION ERROR:", error);
+        return false;
+      }
+    }
+
+    function decodeHtml(text) {
+      if (typeof text !== "string") return "";
+
+      return text
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&#(\d+);/g, (_, code) => {
+          const n = Number(code);
+
+          try {
+            return Number.isInteger(n) && n >= 0 && n <= 0x10FFFF
+              ? String.fromCodePoint(n)
+              : "";
+          } catch {
+            return "";
+          }
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, code) => {
+          const n = parseInt(code, 16);
+
+          try {
+            return Number.isInteger(n) && n >= 0 && n <= 0x10FFFF
+              ? String.fromCodePoint(n)
+              : "";
+          } catch {
+            return "";
+          }
+        });
+    }
+
+    async function getLatestVideos() {
+      const page = await fetch(
+        "https://www.youtube.com/@ДаЭтоМайкст",
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      );
+
+      if (!page.ok) {
+        throw new Error("Не удалось открыть YouTube");
+      }
+
+      const html = await page.text();
+
+      const match =
+        html.match(/"channelId":"(UC[\w-]{22})"/) ||
+        html.match(/channel\/(UC[\w-]{22})/);
+
+      if (!match) {
+        throw new Error("Не найден ID канала");
+      }
+
+      const feed = await fetch(
+        "https://www.youtube.com/feeds/videos.xml?channel_id=" + match[1]
+      );
+
+      if (!feed.ok) {
+        throw new Error("Не удалось получить ленту YouTube");
+      }
+
+      const xml = await feed.text();
+      const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
+
+      const tagText = (content, tag) => {
+        const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(
+          "<" + escaped + "\\b[^>]*>([\\s\\S]*?)</" + escaped + ">",
+          "i"
+        );
+
+        const value = content.match(re)?.[1] || "";
+
+        return decodeHtml(
+          value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim()
+        );
+      };
+
+      return entries.slice(0, 15).map(entry => {
+        const content = entry[1];
+        const id = tagText(content, "yt:videoId");
+
+        if (!id) return null;
+
+        return {
+          id,
+          title: tagText(content, "title") || "Новое видео",
+          description: tagText(content, "media:description"),
+          published: tagText(content, "published"),
+          video: `https://www.youtube.com/watch?v=${id}`,
+          image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+        };
+      }).filter(Boolean);
+    }
+
+    function makeSlug(value) {
+      const transliteration = {
+        а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo",
+        ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+        н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u",
+        ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch",
+        ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya"
+      };
+
+      const slug = String(value || "")
+        .toLowerCase()
+        .split("")
+        .map(char => transliteration[char] ?? char)
+        .join("")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80);
+
+      return slug || "game-" + crypto.randomUUID().slice(0, 8);
+    }
+
+    function normalizeCommentText(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-zа-я0-9]/gi, "");
+    }
+
+    function isImpersonation(nickname) {
+      const normalized = String(nickname || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-zа-я0-9]/gi, "");
+
+      const protectedNames = [
+        "майкст",
+        "maixt",
+        "maikst",
+        "maykst",
+        "maist",
+        "даэто майкст",
+        "даэтомайкст",
+        "каналмайкста",
+        "майкстканал",
+        "админ",
+        "администратор",
+        "admin",
+        "administrator",
+        "moderator",
+        "модератор",
+        "официальныймайкст",
+        "настоящиймайкст",
+        "майкстофициальный",
+        "майкстнастоящий"
+      ];
+
+      return protectedNames.some(name => {
+        const protectedName = name
+          .toLowerCase()
+          .replace(/ё/g, "е")
+          .replace(/[^a-zа-я0-9]/gi, "");
+
+        return normalized === protectedName ||
+          normalized.startsWith(protectedName);
+      });
+    }
+
+    function containsLink(message) {
+      return /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|discord\.gg\/|discord\.com\/invite\/)/i.test(message);
+    }
+
+    function isBadComment(message) {
+      const normalized = normalizeCommentText(message);
+
+      const badWords = [
+        // Русский мат
+        "хуй", "хуи", "хуя", "хуе", "хуё", "хуев", "хуёв",
+        "хуесос", "хуила", "хуеплет", "хуеплёт", "хуемразь",
+        "пизда", "пизды", "пиздец", "пиздеть", "пиздеж",
+        "пиздёж", "пиздобол", "пиздоболы", "пиздюк",
+        "пизданутый", "пизданутая",
+        "ебать", "ебаный", "ёбаный", "ебанутый",
+        "ебанутая", "еблан", "ебланы", "ебучий",
+        "ебучая", "ебучее", "ебучие", "ебало",
+        "ебальник", "заебал", "заебала", "заебали",
+        "заебись", "наебал", "наебать", "проебал",
+        "проебать", "выебон", "выебываться",
+        "блять", "блядь", "бля", "блядина",
+        "блядский", "блядская", "блядство",
+        "сука", "суки", "сукин", "сукины",
+        "мудила", "мудак", "мудаки", "мудозвон",
+        "долбоеб", "долбоёб", "долбоебка",
+        "гандон", "гондон", "мандa", "мандaвошка",
+        "залупа", "залупаться", "очко",
+        "шлюха", "шлюхи", "проститутка",
+        "пидор", "пидорас", "пидорасы",
+        "чмо", "говно", "говнюк", "говнючий",
+        "дерьмо", "жопа", "жопный",
+
+        // Оскорбления
+        "дебил", "дебилка", "дебилы",
+        "идиот", "идиоты", "кретин", "кретинка",
+        "тупица", "тупой", "тупая", "тупые",
+        "даун", "дауны", "имбецил",
+        "придурок", "придурки", "урод", "уроды",
+        "мразь", "мерзавец", "ничтожество",
+        "ублюдок", "выродок", "псих", "конченый",
+        "конченая", "отброс", "помойка",
+        "лох", "лохи", "лохушка", "лохотрон",
+        "клоун", "позорище", "неудачник",
+        "слабак", "тварь", "сволочь",
+        "скотина", "паразит", "гнида",
+        "уродина", "козел", "козёл",
+        "ссыкло", "трус", "задрот",
+
+        // Токсичные фразы
+        "сдохни", "сдохни уже", "заткнись",
+        "закрой рот", "никому не нужен",
+        "ты никто", "ты ничто", "иди нафиг",
+        "пошел нахуй", "пошёл нахуй",
+        "иди нахуй", "иди на хуй",
+        "пошел на хуй", "пошёл на хуй",
+        "отвали", "вали отсюда",
+        "тебя никто не любит",
+        "ты позор", "ты мусор",
+
+        // Английский мат
+        "fuck", "fucking", "fucker", "motherfucker",
+        "shit", "bullshit", "bitch", "bastard",
+        "asshole", "dick", "dickhead", "pussy",
+        "cunt", "whore", "slut", "damn",
+        "motherfucking", "jackass", "dumbass",
+
+        // Английские оскорбления
+        "idiot", "moron", "retard", "loser",
+        "stupid", "dumb", "scumbag", "trash",
+        "garbage", "worthless", "clown",
+        "shut up", "kill yourself",
+
+        // Распространённые варианты
+        "xуй", "xyй", "пizда", "pizda",
+        "ебaть", "eбать", "бл*ть", "бл**ь",
+        "х*й", "х**", "п*зда", "п**да",
+        "е6ать", "6лять", "су4ка"
+      ];
+
+      return badWords.some(word =>
+        normalized.includes(normalizeCommentText(word))
+      );
+    }
   }
-
-  const html = await page.text();
-
-  const match =
-    html.match(/"channelId":"(UC[\w-]{22})"/) ||
-    html.match(/channel\/(UC[\w-]{22})/);
-
-  if (!match) {
-    throw new Error("Не найден ID канала");
-  }
-
-  const feed = await fetch(
-    "https://www.youtube.com/feeds/videos.xml?channel_id=" + match[1]
-  );
-
-  if (!feed.ok) {
-    throw new Error("Не удалось получить ленту YouTube");
-  }
-
-  const xml = await feed.text();
-  const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
-
-  const tagText = (content, tag) => {
-    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(
-      "<" + escaped + "\\b[^>]*>([\\s\\S]*?)</" + escaped + ">",
-      "i"
-    );
-
-    const value = content.match(re)?.[1] || "";
-
-    return decodeHtml(
-      value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim()
-    );
-  };
-
-  return entries.slice(0, 15).map(entry => {
-    const content = entry[1];
-    const id = tagText(content, "yt:videoId");
-
-    if (!id) return null;
-
-    return {
-      id,
-      title: tagText(content, "title") || "Новое видео",
-      description: tagText(content, "media:description"),
-      published: tagText(content, "published"),
-      video: `https://www.youtube.com/watch?v=${id}`,
-      image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
-    };
-  }).filter(Boolean);
-}
-
-function makeSlug(value) {
-  const transliteration = {
-    а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo",
-    ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
-    н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u",
-    ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch",
-    ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya"
-  };
-
-  const slug = String(value || "")
-    .toLowerCase()
-    .split("")
-    .map(char => transliteration[char] ?? char)
-    .join("")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-
-  return slug || "game-" + crypto.randomUUID().slice(0, 8);
-}
-function normalizeCommentText(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/ё/g, "е")
-    .replace(/[^a-zа-я0-9]/gi, "");
-}
-
-function isImpersonation(nickname) {
-  const normalized = String(nickname || "")
-    .toLowerCase()
-    .replace(/ё/g, "е")
-    .replace(/[^a-zа-я0-9]/gi, "");
-
-  const protectedNames = [
-    // Основной ник
-    "майкст",
-    "maixt",
-    "maikst",
-    "maykst",
-    "maist",
-
-    // Названия канала
-    "даэто майкст",
-    "даэтомайкст",
-    "каналмайкста",
-    "майкстканал",
-
-    // Администрация
-    "админ",
-    "администратор",
-    "admin",
-    "administrator",
-    "moderator",
-    "модератор",
-
-    // Варианты с добавлениями
-    "официальныймайкст",
-    "настоящиймайкст",
-    "майкстофициальный",
-    "майкстнастоящий"
-  ];
-
-  return protectedNames.some(name => {
-    const protectedName = name
-      .toLowerCase()
-      .replace(/ё/g, "е")
-      .replace(/[^a-zа-я0-9]/gi, "");
-
-    return normalized === protectedName ||
-      normalized.startsWith(protectedName);
-  });
-}
-function containsLink(message) {
-  return /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|discord\.gg\/|discord\.com\/invite\/)/i.test(message);
-}
-
-function isBadComment(message) {
-  const normalized = normalizeCommentText(message);
-
-  const badWords = [
-  // Русский мат
-  "хуй", "хуи", "хуя", "хуе", "хуё", "хуев", "хуёв",
-  "хуесос", "хуила", "хуеплет", "хуеплёт", "хуемразь",
-  "пизда", "пизды", "пиздец", "пиздеть", "пиздеж",
-  "пиздёж", "пиздобол", "пиздоболы", "пиздюк",
-  "пизданутый", "пизданутая",
-  "ебать", "ебаный", "ёбаный", "ебанутый",
-  "ебанутая", "еблан", "ебланы", "ебучий",
-  "ебучая", "ебучее", "ебучие", "ебало",
-  "ебальник", "заебал", "заебала", "заебали",
-  "заебись", "наебал", "наебать", "проебал",
-  "проебать", "выебон", "выебываться",
-  "блять", "блядь", "бля", "блядина",
-  "блядский", "блядская", "блядство",
-  "сука", "суки", "сукин", "сукины",
-  "мудила", "мудак", "мудаки", "мудозвон",
-  "долбоеб", "долбоёб", "долбоебка",
-  "гандон", "гондон", "мандa", "мандaвошка",
-  "залупа", "залупаться", "очко",
-  "шлюха", "шлюхи", "проститутка",
-  "пидор", "пидорас", "пидорасы",
-  "чмо", "говно", "говнюк", "говнючий",
-  "дерьмо", "жопа", "жопный",
-
-  // Оскорбления
-  "дебил", "дебилка", "дебилы",
-  "идиот", "идиоты", "кретин", "кретинка",
-  "тупица", "тупой", "тупая", "тупые",
-  "даун", "дауны", "имбецил",
-  "придурок", "придурки", "урод", "уроды",
-  "мразь", "мерзавец", "ничтожество",
-  "ублюдок", "выродок", "псих", "конченый",
-  "конченая", "отброс", "помойка",
-  "лох", "лохи", "лохушка", "лохотрон",
-  "клоун", "позорище", "неудачник",
-  "слабак", "тварь", "сволочь",
-  "скотина", "паразит", "гнида",
-  "уродина", "козел", "козёл",
-  "ссыкло", "трус", "задрот",
-
-  // Токсичные фразы
-  "сдохни", "сдохни уже", "заткнись",
-  "закрой рот", "никому не нужен",
-  "ты никто", "ты ничто", "иди нафиг",
-  "пошел нахуй", "пошёл нахуй",
-  "иди нахуй", "иди на хуй",
-  "пошел на хуй", "пошёл на хуй",
-  "отвали", "вали отсюда",
-  "тебя никто не любит",
-  "ты позор", "ты мусор",
-
-  // Английский мат
-  "fuck", "fucking", "fucker", "motherfucker",
-  "shit", "bullshit", "bitch", "bastard",
-  "asshole", "dick", "dickhead", "pussy",
-  "cunt", "whore", "slut", "damn",
-  "motherfucking", "jackass", "dumbass",
-
-  // Английские оскорбления
-  "idiot", "moron", "retard", "loser",
-  "stupid", "dumb", "scumbag", "trash",
-  "garbage", "worthless", "clown",
-  "shut up", "kill yourself",
-
-  // Распространённые варианты
-  "xуй", "xyй", "пizда", "pizda",
-  "ебaть", "eбать", "бл*ть", "бл**ь",
-  "х*й", "х**", "п*зда", "п**да",
-  "е6ать", "6лять", "су4ка"
-];
-  return badWords.some(word =>
-    normalized.includes(normalizeCommentText(word))
-  );
-}
-  }
-}};
+};
