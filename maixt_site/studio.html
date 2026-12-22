@@ -1,212 +1,913 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Майкст — мини-Фотошоп</title>
+<title>МАЙКСТОШОП</title>
 <style>
-:root{color-scheme:dark;--bg:#10131a;--panel:#191e28;--panel2:#222a37;--line:#303a4b;--blue:#3985ff;--text:#edf2fb;--muted:#9ba8ba}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,Segoe UI,Arial,sans-serif;height:100vh;overflow:hidden}
-header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#151a23;border-bottom:1px solid var(--line)}
-.logo{font-weight:900;letter-spacing:.5px;font-size:18px}.logo span{color:#65a0ff}.hint{color:var(--muted);font-size:12px}
-.actions{margin-left:auto;display:flex;gap:8px}button,.filebtn,select,input[type=color]{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}button:hover,.filebtn:hover{border-color:#5c91ed;background:#2a3546}button.primary{background:var(--blue);border-color:var(--blue);font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}
-main{height:calc(100vh - 58px);display:grid;grid-template-columns:66px minmax(0,1fr) 280px}
-.toolbar{background:var(--panel);border-right:1px solid var(--line);padding:10px 7px;display:flex;flex-direction:column;gap:7px;align-items:center}
-.tool{width:48px;height:44px;padding:0;font-size:19px;display:grid;place-items:center;position:relative}.tool.active{background:#244a83;border-color:#5797ff}.tool[title]:hover:after{content:attr(title);position:absolute;left:55px;white-space:nowrap;background:#080b10;padding:7px 9px;border-radius:6px;z-index:10;font-size:12px}
-.stage{display:flex;flex-direction:column;min-width:0;background:#0d1016}
-.stagebar{height:43px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--muted);font-size:12px}
-.workspace{flex:1;overflow:auto;display:grid;place-items:center;padding:32px;background-color:#0d1016;background-image:linear-gradient(45deg,#151a23 25%,transparent 25%),linear-gradient(-45deg,#151a23 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#151a23 75%),linear-gradient(-45deg,transparent 75%,#151a23 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
-.canvasWrap{position:relative;box-shadow:0 12px 45px #0009;max-width:100%;max-height:100%}canvas{display:block;max-width:100%;max-height:calc(100vh - 170px);touch-action:none}
-.right{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px}
-h3{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:#b8c5d8;margin:4px 0 12px}
-.section{padding-bottom:15px;margin-bottom:15px;border-bottom:1px solid var(--line)}
-.row{display:flex;gap:7px;align-items:center;margin:8px 0}.row>*{min-width:0}.row label{color:var(--muted);font-size:12px;flex:1}.row input[type=number],.row input[type=text],.row select{width:130px;max-width:58%;padding:7px;background:#10151e;border:1px solid var(--line);border-radius:7px;color:var(--text)}
-.row input[type=range]{width:120px}.wide{width:100%}.filebtn{display:block;text-align:center}.filebtn input{display:none}
-.layers{display:flex;flex-direction:column;gap:6px}.layer{display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#141a24;cursor:pointer}.layer.selected{border-color:#5797ff;background:#1d2b40}.layer .eye{width:20px;text-align:center;color:#9eacc0}.layer .lname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.small{font-size:11px;color:var(--muted);line-height:1.45}.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}.two button{padding:8px 5px}
-#textDialog{display:none;position:fixed;inset:0;background:#0009;place-items:center;z-index:20}#textDialog.open{display:grid}.dialog{width:min(380px,92vw);background:var(--panel);padding:18px;border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 70px #000b}.dialog input{width:100%;padding:10px;margin:10px 0;background:#10151e;border:1px solid var(--line);border-radius:8px;color:white}
-@media(max-width:850px){main{grid-template-columns:54px minmax(0,1fr)}.right{display:none}.toolbar{padding-inline:3px}.tool{width:44px}}
+:root{
+ --bg:#10131a;--panel:#191f2a;--panel2:#222b39;
+ --line:#354155;--blue:#3985ff;--text:#edf2fb;--muted:#9ba8ba;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif;height:100vh;overflow:hidden}
+header{height:55px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#151a23;border-bottom:1px solid var(--line)}
+.logo{font-size:19px;font-weight:900;letter-spacing:1px}
+.logo span{color:#65a0ff}
+.actions{margin-left:auto;display:flex;gap:6px;align-items:center}
+button,.filebtn,select,input{font:inherit}
+button,.filebtn,select{background:var(--panel2);color:white;border:1px solid var(--line);border-radius:7px;padding:8px;cursor:pointer}
+button:hover,.filebtn:hover{border-color:var(--blue)}
+.primary{background:#286bd1;border-color:#3985ff}
+main{height:calc(100vh - 55px);display:grid;grid-template-columns:58px minmax(0,1fr) 285px}
+.toolbar{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;overflow:auto}
+.tool{width:45px;height:42px;padding:0;font-size:19px}
+.tool.active{background:#244a83;border-color:#65a0ff}
+.stage{display:flex;flex-direction:column;min-width:0}
+.stagebar{height:39px;background:#171d27;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:12px;color:var(--muted);font-size:12px}
+.workspace{flex:1;overflow:auto;display:grid;place-items:center;padding:50px;background-color:#0d1016;background-image:linear-gradient(45deg,#191f28 25%,transparent 25%),linear-gradient(-45deg,#191f28 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#191f28 75%),linear-gradient(-45deg,transparent 75%,#191f28 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
+.canvasWrap{position:relative;box-shadow:0 10px 40px #0009;flex:none}
+canvas{display:block;touch-action:none;max-width:none}
+.right{background:var(--panel);border-left:1px solid var(--line);padding:12px;overflow:auto}
+.section{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:13px}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#aebdd2;margin:5px 0 12px}
+.row{display:flex;align-items:center;gap:7px;margin:9px 0}
+.row label{font-size:12px;color:var(--muted);flex:1}
+.row input[type=range]{width:115px}
+.row input[type=number],.row input[type=text],.row select{width:125px;max-width:60%;padding:7px;background:#10151e;border:1px solid var(--line);border-radius:6px;color:white}
+input[type=color]{width:48px;height:29px;background:none;border:0}
+input[type=checkbox]{accent-color:var(--blue)}
+.wide{width:100%;margin:3px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.two button{font-size:12px}
+.small{font-size:11px;color:var(--muted);line-height:1.5}
+.layers{display:flex;flex-direction:column;gap:5px}
+.layer{display:flex;align-items:center;gap:7px;padding:9px;background:#111720;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.layer.selected{border-color:var(--blue);background:#1d2b40}
+.layer .eye{cursor:pointer;width:20px}
+.layer .lname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+input[type=file]{display:none}
+#status{color:#78adff;font-size:11px;min-height:17px}
+@media(max-width:850px){main{grid-template-columns:52px minmax(0,1fr)}.right{display:none}}
 </style>
 </head>
 <body>
-<header><div class="logo">МАЙКСТ <span>STUDIO</span></div><div class="hint">Мини-редактор превью • всё работает прямо в браузере</div><div class="actions"><button id="newBtn">Новый холст</button><label class="filebtn">＋ Добавить фото<input id="upload" type="file" accept="image/*" multiple></label><button id="export" class="primary">Скачать PNG</button></div></header>
+
+<header>
+ <div class="logo">МАЙКСТ<span>ОШОП</span></div>
+ <button id="newBtn">Новый</button>
+ <label class="filebtn">＋ Фото<input id="upload" type="file" accept="image/*" multiple></label>
+ <button id="saveProject">Сохранить проект</button>
+ <label class="filebtn">Открыть проект<input id="openProject" type="file" accept=".maixt,.json"></label>
+ <div class="actions">
+  <button id="export" class="primary">PNG ↓</button>
+ </div>
+</header>
+
 <main>
 <aside class="toolbar">
-<button class="tool active" data-tool="select" title="Перемещение (V)">↖</button>
-<button class="tool" data-tool="text" title="Текст (T)">T</button>
-<button class="tool" data-tool="brush" title="Кисть (B)">✎</button>
-<button class="tool" data-tool="eraser" title="Ластик (E)">⌫</button>
-<button class="tool" data-tool="rect" title="Прямоугольник">▭</button>
-<button class="tool" data-tool="crop" title="Обрезка слоя">⌗</button>
-<button class="tool" data-tool="hand" title="Перемещение холста">✋</button>
-<div style="height:1px;background:var(--line);width:38px;margin:5px"></div>
-<button class="tool" id="undo" title="Отменить">↶</button>
-<button class="tool" id="redo" title="Повторить">↷</button>
+ <button class="tool active" data-tool="select" title="Перемещение">↖</button>
+ <button class="tool" data-tool="hand" title="Рука">✋</button>
+ <button class="tool" data-tool="brush" title="Кисть">✎</button>
+ <button class="tool" data-tool="eraser" title="Ластик">⌫</button>
+ <button class="tool" data-tool="text" title="Текст">T</button>
+ <button class="tool" data-tool="rect" title="Прямоугольник">▭</button>
+ <button class="tool" data-tool="crop" title="Обрезка">⌗</button>
+ <button class="tool" data-tool="lasso" title="Лассо">〰</button>
+ <button class="tool" data-tool="eyedropper" title="Пипетка">◉</button>
+ <div style="height:1px;background:var(--line);width:38px;margin:5px"></div>
+ <button class="tool" id="undo">↶</button>
+ <button class="tool" id="redo">↷</button>
 </aside>
+
 <section class="stage">
-<div class="stagebar"><span id="docLabel">Без названия</span><span>•</span><span id="sizeLabel">1280 × 720</span><span style="margin-left:auto">Совет: перетаскивай объекты мышью</span></div>
-<div class="workspace" id="workspace"><div class="canvasWrap"><canvas id="canvas" width="1280" height="720"></canvas></div></div>
+ <div class="stagebar">
+  <span id="docLabel">Новый проект</span>
+  <span id="sizeLabel">1280 × 720</span>
+  <span id="zoomLabel">100%</span>
+  <span id="status"></span>
+ </div>
+ <div class="workspace" id="workspace">
+  <div class="canvasWrap">
+   <canvas id="canvas" width="1280" height="720"></canvas>
+  </div>
+ </div>
 </section>
+
 <aside class="right">
-<div class="section"><h3>Инструмент</h3>
+
+<div class="section">
+<h3>Кисть и ластик</h3>
 <div class="row"><label>Цвет</label><input id="color" type="color" value="#ffffff"></div>
-<div class="row"><label>Размер кисти</label><input id="brushSize" type="range" min="1" max="80" value="12"></div>
-<div class="row"><label>Шрифт</label><select id="font"><option>Arial Black</option><option>Impact</option><option>Verdana</option><option>Georgia</option></select></div>
-<button class="wide" id="addText">＋ Добавить текст</button>
+<div class="row"><label>Размер</label><input id="brushSize" type="range" min="1" max="300" value="15"><span id="brushVal">15</span></div>
+<div class="row"><label>Прозрачность</label><input id="opacity" type="range" min="1" max="100" value="100"></div>
+<div class="row"><label>Жёсткость</label><input id="hardness" type="range" min="1" max="100" value="100"></div>
+<p class="small">Ластик работает непосредственно по выбранному растровому слою. Стирание делает пиксели прозрачными.</p>
+<button class="wide" id="newPaint">＋ Новый пустой слой</button>
 </div>
-<div class="section"><h3>Слои</h3><div class="layers" id="layers"></div><div class="two" style="margin-top:9px"><button id="up">Выше ↑</button><button id="down">Ниже ↓</button><button id="duplicate">Дублировать</button><button id="delete">Удалить</button></div></div>
-<div class="section"><h3>Фон и эффекты</h3>
-<button class="wide primary" id="removeBg">✦ Удалить фон с помощью ИИ</button>
-<p class="small">ИИ автоматически отделяет человека или объект от фона. При первом запуске модель загрузится в браузер; потребуется интернет. Обработка выполняется на устройстве.</p>
-<div id="aiStatus" class="small" aria-live="polite">ИИ-удаление готово к запуску.</div>
-<div class="row"><label>Яркость</label><input id="brightness" type="range" min="50" max="180" value="100"></div>
-<div class="row"><label>Контраст</label><input id="contrast" type="range" min="50" max="200" value="100"></div>
-<div class="row"><label>Насыщенность</label><input id="saturate" type="range" min="0" max="250" value="100"></div>
-<div class="row"><label>Размытие</label><input id="blur" type="range" min="0" max="12" value="0"></div>
-<div class="two"><button id="resetFx">Сбросить эффекты</button><button id="cropApply">Применить обрезку</button></div>
-<p class="small">Для обрезки выбери инструмент ⌗ и выдели область на фото мышью. Обрезка применяется к выбранному слою.</p>
+
+<div class="section">
+<h3>Слои</h3>
+<div id="layers" class="layers"></div>
+<div class="two">
+<button id="up">Выше ↑</button><button id="down">Ниже ↓</button>
+<button id="duplicate">Дублировать</button><button id="delete">Удалить</button>
 </div>
-<div class="section"><h3>Положение</h3>
-<div class="row"><label>X</label><input id="posX" type="number"></div><div class="row"><label>Y</label><input id="posY" type="number"></div>
-<div class="row"><label>Ширина</label><input id="objW" type="number"></div><div class="row"><label>Высота</label><input id="objH" type="number"></div>
-<button class="wide" id="applyTransform">Применить размеры</button>
+<div class="row"><label>Непрозрачность слоя</label><input id="layerOpacity" type="range" min="0" max="100" value="100"></div>
 </div>
-<div class="section"><h3>Холст</h3><div class="row"><label>Ширина</label><input id="canvasW" type="number" value="1280"></div><div class="row"><label>Высота</label><input id="canvasH" type="number" value="720"></div><button class="wide" id="resizeCanvas">Изменить размер холста</button></div>
-<p class="small">Фото добавляются отдельными слоями. Выбирай слой и двигай его мышью. Текст можно перемещать так же. Экспорт сохраняет готовое изображение в PNG.</p>
+
+<div class="section">
+<h3>Обработка изображения</h3>
+<div class="row"><label>Яркость</label><input id="brightness" type="range" min="0" max="200" value="100"></div>
+<div class="row"><label>Контраст</label><input id="contrast" type="range" min="0" max="250" value="100"></div>
+<div class="row"><label>Насыщенность</label><input id="saturate" type="range" min="0" max="300" value="100"></div>
+<div class="row"><label>Резкость</label><input id="blur" type="range" min="0" max="10" value="0"></div>
+<div class="row"><label>Оттенок</label><input id="hue" type="range" min="0" max="360" value="0"></div>
+<div class="two">
+<button id="resetFx">Сбросить</button>
+<button id="applyFx">Применить</button>
+</div>
+</div>
+
+<div class="section">
+<h3>Ретушь</h3>
+<p class="small">Для локальной обработки используй мягкую кисть с низкой непрозрачностью. Можно осветлять, затемнять и размывать отдельные участки на отдельном слое.</p>
+<button class="wide" id="softBrush">Мягкая кисть</button>
+<button class="wide" id="retouchLayer">＋ Слой ретуши</button>
+</div>
+
+<div class="section">
+<h3>ИИ и вырезание</h3>
+<button class="wide primary" id="removeBg">✦ Удалить фон ИИ</button>
+<p class="small">Модель пытается отделить главный объект от окружения. Результат сохраняется с прозрачностью. Для точной коррекции используй лассо и маску выделения.</p>
+<div id="aiStatus" class="small">ИИ готов к запуску.</div>
+</div>
+
+<div class="section">
+<h3>Ручная обрезка</h3>
+<p class="small">Выбери инструмент обрезки, выдели область на холсте и нажми применить.</p>
+<button class="wide" id="cropApply">Применить обрезку</button>
+<button class="wide" id="cropCancel">Отменить выделение</button>
+</div>
+
+<div class="section">
+<h3>Текст</h3>
+<button class="wide primary" id="addText">＋ Добавить текст</button>
+<div class="row"><label>Размер</label><input id="textSize" type="number" value="100"></div>
+<div class="row"><label>Цвет</label><input id="textColor" type="color" value="#ffffff"></div>
+<div class="row"><label>Обводка</label><input id="textStroke" type="checkbox" checked></div>
+<div class="row"><label>Цвет обводки</label><input id="strokeColor" type="color" value="#111111"></div>
+<div class="row"><label>Толщина</label><input id="strokeWidth" type="range" min="0" max="30" value="10"></div>
+<div class="row"><label>Тень</label><input id="textShadow" type="checkbox" checked></div>
+<div class="row"><label>Шрифт</label><select id="font">
+<option>Arial Black</option>
+<option>Impact</option>
+<option>Verdana</option>
+<option>Georgia</option>
+<option>Trebuchet MS</option>
+</select></div>
+<label class="filebtn wide">＋ Загрузить TTF / OTF<input id="fontUpload" type="file" accept=".ttf,.otf,.woff,.woff2"></label>
+<div id="fontList" class="small"></div>
+</div>
+
+<div class="section">
+<h3>Фигуры</h3>
+<div class="row"><label>Цвет</label><input id="shapeColor" type="color" value="#ff3333"></div>
+<p class="small">Инструмент прямоугольника создаёт отдельный слой фигуры.</p>
+</div>
+
+<div class="section">
+<h3>Положение</h3>
+<div class="row"><label>X</label><input id="posX" type="number"></div>
+<div class="row"><label>Y</label><input id="posY" type="number"></div>
+<div class="row"><label>Ширина</label><input id="objW" type="number"></div>
+<div class="row"><label>Высота</label><input id="objH" type="number"></div>
+<button class="wide" id="applyTransform">Применить</button>
+</div>
+
+<div class="section">
+<h3>Холст</h3>
+<div class="row"><label>Ширина</label><input id="canvasW" type="number" value="1280"></div>
+<div class="row"><label>Высота</label><input id="canvasH" type="number" value="720"></div>
+<button class="wide" id="resizeCanvas">Изменить размер</button>
+</div>
+
 </aside>
 </main>
-<div id="textDialog"><div class="dialog"><h3>Новый текст</h3><input id="textValue" placeholder="Например: Я НЕ NPC!"><div class="row"><label>Размер</label><input id="textSize" type="number" value="92"></div><div class="row"><label>Обводка</label><input id="stroke" type="checkbox" checked></div><div class="two"><button id="cancelText">Отмена</button><button id="confirmText" class="primary">Добавить</button></div></div></div>
-<script>
-const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),layersEl=document.getElementById('layers');
-let layers=[],selected=null,tool='select',drag=null,history=[],future=[],drawing=false,cropBox=null,removeBgMode=false;
-const $=id=>document.getElementById(id);
-function snapshot(){history.push(JSON.stringify({layers:layers.map(l=>({...l,el:undefined})),selected}));if(history.length>35)history.shift();future=[]}
-function saveState(){snapshot()}
-function restore(s){let d=JSON.parse(s);layers=d.layers;selected=d.selected;render()}
-function undo(){if(!history.length)return;future.push(JSON.stringify({layers:layers.map(l=>({...l,el:undefined})),selected}));restore(history.pop())}
-function redo(){if(!future.length)return;history.push(JSON.stringify({layers:layers.map(l=>({...l,el:undefined})),selected}));restore(future.pop())}
-function addImage(src,name){let im=new Image();im.onload=()=>{saveState();let scale=Math.min(700/im.width,600/im.height,1);let l={id:crypto.randomUUID(),type:'image',name,x:(canvas.width-im.width*scale)/2,y:(canvas.height-im.height*scale)/2,w:im.width*scale,h:im.height*scale,src,visible:true};layers.push(l);selected=l.id;render()};im.src=src}
-function render(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#252a33';ctx.fillRect(0,0,canvas.width,canvas.height);
-for(const l of layers){if(!l.visible)continue;ctx.save();if(l.type==='image'){let im=new Image();im.src=l.src;if(im.complete){ctx.filter=`brightness(${l.brightness||100}%) contrast(${l.contrast||100}%) saturate(${l.saturate||100}%) blur(${l.blur||0}px)`;ctx.drawImage(im,l.x,l.y,l.w,l.h);ctx.filter='none'}else im.onload=()=>render()}
-else if(l.type==='text'){ctx.font=`900 ${l.size}px "${l.font}"`;ctx.textBaseline='top';ctx.lineJoin='round';if(l.stroke){ctx.lineWidth=Math.max(5,l.size*.12);ctx.strokeStyle='#111';ctx.strokeText(l.text,l.x,l.y)}ctx.fillStyle=l.color;ctx.fillText(l.text,l.x,l.y)}
-else if(l.type==='rect'){ctx.fillStyle=l.color;ctx.fillRect(l.x,l.y,l.w,l.h)}
-else if(l.type==='draw'&&l.points){ctx.strokeStyle=l.color;ctx.lineWidth=l.width;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();l.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
-if(l.id===selected){ctx.strokeStyle='#5ca0ff';ctx.lineWidth=3;ctx.setLineDash([9,6]);ctx.strokeRect(l.x-3,l.y-3,l.w+6,l.h+6)}ctx.restore()}
-if(cropBox){ctx.save();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(cropBox.x,cropBox.y,cropBox.w,cropBox.h);ctx.fillStyle='#0006';ctx.fillRect(0,0,canvas.width,cropBox.y);ctx.fillRect(0,cropBox.y+cropBox.h,canvas.width,canvas.height-cropBox.y-cropBox.h);ctx.restore()}
-updateLayers();syncProps()}
-function updateLayers(){layersEl.innerHTML='';[...layers].reverse().forEach(l=>{let d=document.createElement('div');d.className='layer'+(l.id===selected?' selected':'');let eye=document.createElement('span');eye.className='eye';eye.textContent=l.visible?'◉':'○';eye.onclick=e=>{e.stopPropagation();l.visible=!l.visible;render()};let name=document.createElement('span');name.className='lname';name.textContent=l.name;d.append(eye,name);d.onclick=()=>{selected=l.id;render()};layersEl.append(d)})}
-function current(){return layers.find(l=>l.id===selected)}
-function syncProps(){let l=current();['posX','posY','objW','objH'].forEach((id,i)=>$(id).value=l?Math.round([l.x,l.y,l.w,l.h][i]):'')}
-function setTool(t){tool=t;document.querySelectorAll('.tool[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t))}
-document.querySelectorAll('.tool[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-$('upload').onchange=e=>[...e.target.files].forEach(f=>{let r=new FileReader();r.onload=()=>addImage(r.result,f.name);r.readAsDataURL(f)}); 
-function openText(){ $('textDialog').classList.add('open');$('textValue').focus() }
-$('addText').onclick=openText;$('cancelText').onclick=()=>$('textDialog').classList.remove('open');
-$('confirmText').onclick=()=>{let value=$('textValue').value.trim();if(!value)return;saveState();let size=+$('textSize').value||92;let l={id:crypto.randomUUID(),type:'text',name:value.slice(0,22),text:value,x:70,y:70,w:Math.min(canvas.width-100,value.length*size*.7),h:size*1.25,size,font:$('font').value,color:$('color').value,stroke:$('stroke').checked,visible:true};layers.push(l);selected=l.id;$('textDialog').classList.remove('open');$('textValue').value='';render()};
-function point(e){let r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
-function hit(p){for(let i=layers.length-1;i>=0;i--){let l=layers[i];if(l.visible&&p.x>=l.x&&p.x<=l.x+l.w&&p.y>=l.y&&p.y<=l.y+l.h)return l}return null}
-canvas.onpointerdown=e=>{let p=point(e);canvas.setPointerCapture(e.pointerId);
-if(tool==='crop'){cropBox={x:p.x,y:p.y,w:1,h:1};drag={crop:true,start:p};render();return}
-if(tool==='brush'||tool==='eraser'){saveState();drawing=true;let l={id:crypto.randomUUID(),type:'draw',name:tool==='eraser'?'Рисунок':'Кисть',x:p.x,y:p.y,w:1,h:1,points:[p],color:tool==='eraser'?'#252a33':$('color').value,width:+$('brushSize').value,visible:true};layers.push(l);selected=l.id;drag={layer:l,start:p};return}
-if(tool==='rect'){saveState();let l={id:crypto.randomUUID(),type:'rect',name:'Фигура',x:p.x,y:p.y,w:1,h:1,color:$('color').value,visible:true};layers.push(l);selected=l.id;drag={layer:l,start:p,rect:true};return}
-let l=hit(p);selected=l?.id||null;if(l&&tool==='select'){saveState();drag={layer:l,start:p,ox:l.x,oy:l.y}}render()};
-canvas.onpointermove=e=>{if(!drag)return;let p=point(e);if(drag.crop){cropBox={x:Math.min(drag.start.x,p.x),y:Math.min(drag.start.y,p.y),w:Math.abs(p.x-drag.start.x),h:Math.abs(p.y-drag.start.y)};render();return}let l=drag.layer;if(drawing){l.points.push(p);l.x=Math.min(...l.points.map(a=>a.x));l.y=Math.min(...l.points.map(a=>a.y));l.w=Math.max(...l.points.map(a=>a.x))-l.x;l.h=Math.max(...l.points.map(a=>a.y))-l.y}
-else if(drag.rect){l.w=p.x-drag.start.x;l.h=p.y-drag.start.y}
-else{l.x=drag.ox+p.x-drag.start.x;l.y=drag.oy+p.y-drag.start.y}render()};
-canvas.onpointerup=()=>{drag=null;drawing=false};
-$('applyTransform').onclick=()=>{let l=current();if(!l)return;saveState();l.x=+$('posX').value||0;l.y=+$('posY').value||0;l.w=Math.max(1,+$('objW').value||l.w);l.h=Math.max(1,+$('objH').value||l.h);render()};
-$('delete').onclick=()=>{if(!current())return;saveState();layers=layers.filter(l=>l.id!==selected);selected=layers.at(-1)?.id||null;render()};
-$('duplicate').onclick=()=>{let l=current();if(!l)return;saveState();let c={...l,id:crypto.randomUUID(),name:l.name+' копия',x:l.x+25,y:l.y+25,points:l.points?.map(p=>({...p}))};layers.push(c);selected=c.id;render()};
-$('up').onclick=()=>moveLayer(1);$('down').onclick=()=>moveLayer(-1);
-function moveLayer(n){let i=layers.findIndex(l=>l.id===selected),j=i+n;if(i<0||j<0||j>=layers.length)return;saveState();[layers[i],layers[j]]=[layers[j],layers[i]];render()}
-$('undo').onclick=undo;$('redo').onclick=redo;
-$('resizeCanvas').onclick=()=>{let w=Math.max(100,Math.min(3840,+$('canvasW').value||1280)),h=Math.max(100,Math.min(2160,+$('canvasH').value||720));saveState();canvas.width=w;canvas.height=h;$('sizeLabel').textContent=`${w} × ${h}`;render()};
-$('newBtn').onclick=()=>{if(!confirm('Создать новый пустой холст?'))return;saveState();layers=[];selected=null;canvas.width=1280;canvas.height=720;$('canvasW').value=1280;$('canvasH').value=720;$('sizeLabel').textContent='1280 × 720';render()};
-$('export').onclick=()=>{let old=selected;selected=null;render();let a=document.createElement('a');a.download='maixt-preview.png';a.href=canvas.toDataURL('image/png');a.click();selected=old;render()};
 
-function removeSimilarBackground(layer, sample){
-  const img=new Image(); img.onload=()=>{
-    const off=document.createElement('canvas'); off.width=img.naturalWidth; off.height=img.naturalHeight;
-    const c=off.getContext('2d',{willReadFrequently:true}); c.drawImage(img,0,0);
-    const data=c.getImageData(0,0,off.width,off.height), px=data.data;
-    const sx=Math.max(0,Math.min(off.width-1,Math.floor((sample.x-layer.x)/layer.w*off.width)));
-    const sy=Math.max(0,Math.min(off.height-1,Math.floor((sample.y-layer.y)/layer.h*off.height)));
-    const idx=(sy*off.width+sx)*4, r=px[idx],g=px[idx+1],b=px[idx+2],tol=+$('tolerance').value;
-    // Flood-fill only connected pixels similar to the sampled background color.
-    const seen=new Uint8Array(off.width*off.height), stack=[sy*off.width+sx];
-    const similar=i=>{let k=i*4,dr=px[k]-r,dg=px[k+1]-g,db=px[k+2]-b;return Math.sqrt(dr*dr+dg*dg+db*db)<=tol*1.65};
-    while(stack.length){let i=stack.pop();if(i<0||i>=seen.length||seen[i]||!similar(i))continue;seen[i]=1;px[i*4+3]=0;let x=i%off.width,y=(i/off.width)|0;if(x)stack.push(i-1);if(x<off.width-1)stack.push(i+1);if(y)stack.push(i-off.width);if(y<off.height-1)stack.push(i+off.width)}
-    c.putImageData(data,0,0);saveState();layer.src=off.toDataURL('image/png');layer.name=layer.name.replace(/\.[^.]+$/,'')+' без фона';render();
-  };img.src=layer.src;
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+const workspace=$('workspace');
+let layers=[],selected=null,tool='select';
+let drag=null,cropBox=null,history=[],future=[];
+let drawing=false,lassoPoints=[],fonts=[];
+let imageCache=new Map();
+
+function status(s){$('status').textContent=s}
+
+function image(src){
+ if(imageCache.has(src))return imageCache.get(src);
+ let im=new Image();
+ im.src=src;
+ imageCache.set(src,im);
+ im.onload=render;
+ return im;
 }
 
-['brightness','contrast','saturate','blur'].forEach(id=>$(id).oninput=()=>{let l=current();if(!l||l.type!=='image')return;l[id]=+$(id).value;render()});
-$('resetFx').onclick=()=>{let l=current();if(!l||l.type!=='image')return;saveState();l.brightness=l.contrast=l.saturate=100;l.blur=0;['brightness','contrast','saturate'].forEach(id=>$(id).value=100);$('blur').value=0;render()};
-$('cropApply').onclick=()=>{let l=current();if(!l||l.type!=='image'||!cropBox||cropBox.w<4||cropBox.h<4){alert('Выдели область обрезки на фото.');return}
-const sx=Math.max(0,Math.floor((cropBox.x-l.x)/l.w*1)),sy=Math.max(0,Math.floor((cropBox.y-l.y)/l.h*1));
-const nx=Math.max(l.x,cropBox.x),ny=Math.max(l.y,cropBox.y),nw=Math.min(l.x+l.w,cropBox.x+cropBox.w)-nx,nh=Math.min(l.y+l.h,cropBox.y+cropBox.h)-ny;
-if(nw<2||nh<2)return;
-const im=new Image();im.onload=()=>{const off=document.createElement('canvas');off.width=Math.max(1,Math.round(im.naturalWidth*nw/l.w));off.height=Math.max(1,Math.round(im.naturalHeight*nh/l.h));off.getContext('2d').drawImage(im,Math.round((nx-l.x)/l.w*im.naturalWidth),Math.round((ny-l.y)/l.h*im.naturalHeight),off.width,off.height,0,0,off.width,off.height);saveState();l.src=off.toDataURL('image/png');l.x=nx;l.y=ny;l.w=nw;l.h=nh;cropBox=null;setTool('select');render()};im.src=l.src};
+function state(){
+ return JSON.stringify({
+  layers,selected,width:canvas.width,height:canvas.height
+ });
+}
+function snapshot(){
+ history.push(state());
+ if(history.length>40)history.shift();
+ future=[];
+}
+function restore(s){
+ const d=JSON.parse(s);
+ layers=d.layers;
+ selected=d.selected;
+ canvas.width=d.width;
+ canvas.height=d.height;
+ imageCache.clear();
+ render();
+}
+function undo(){
+ if(!history.length)return;
+ future.push(state());
+ restore(history.pop());
+}
+function redo(){
+ if(!future.length)return;
+ history.push(state());
+ restore(future.pop());
+}
 
-document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='v')setTool('select');if(e.key==='t')openText();if(e.key==='b')setTool('brush');if(e.key==='e')setTool('eraser');if(e.key==='Escape'){cropBox=null;removeBgMode=false;setTool('select');render()}if(e.key==='Delete')$('delete').click();if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}if((e.ctrlKey||e.metaKey)&&e.key==='y'){e.preventDefault();redo()}});
-render();
-window.__maixtCurrentLayer = () => current();
-window.__maixtApplyBackgroundResult = (layerId, dataUrl) => {
-  const layer = layers.find(item => item.id === layerId);
-  if (!layer) return;
-  saveState();
-  layer.src = dataUrl;
-  layer.name = layer.name.replace(/\.[^.]+$/, '') + ' без фона';
+function current(){return layers.find(l=>l.id===selected)}
+function id(){return crypto.randomUUID()}
+
+function addImage(src,name){
+ const im=new Image();
+ im.onload=()=>{
+ snapshot();
+ const scale=Math.min(700/im.width,600/im.height,1);
+ const l={
+  id:id(),type:'image',name,src,
+  x:(canvas.width-im.width*scale)/2,
+  y:(canvas.height-im.height*scale)/2,
+  w:im.width*scale,h:im.height*scale,
+  visible:true,opacity:100,
+  brightness:100,contrast:100,saturate:100,blur:0,hue:0
+ };
+ layers.push(l);selected=l.id;render();
+ };
+ im.src=src;
+}
+
+function newPaint(name='Рисование'){
+ snapshot();
+ const off=document.createElement('canvas');
+ off.width=canvas.width;off.height=canvas.height;
+ const l={
+  id:id(),type:'paint',name,
+  src:off.toDataURL(),x:0,y:0,
+  w:canvas.width,h:canvas.height,
+  visible:true,opacity:100
+ };
+ layers.push(l);selected=l.id;render();
+ return l;
+}
+
+function render(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#252a33';
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+
+ for(const l of layers){
+  if(!l.visible)continue;
+  ctx.save();
+  ctx.globalAlpha=(l.opacity??100)/100;
+
+  if(l.type==='image'||l.type==='paint'){
+   const im=image(l.src);
+   if(im.complete&&im.naturalWidth){
+    ctx.filter=`brightness(${l.brightness??100}%) contrast(${l.contrast??100}%) saturate(${l.saturate??100}%) blur(${l.blur??0}px) hue-rotate(${l.hue??0}deg)`;
+    ctx.drawImage(im,l.x,l.y,l.w,l.h);
+    ctx.filter='none';
+   }
+  }
+
+  if(l.type==='text'){
+   ctx.font=`900 ${l.size}px "${l.font}"`;
+   ctx.textBaseline='top';
+   ctx.lineJoin='round';
+   if(l.shadow){
+    ctx.shadowColor='#000';
+    ctx.shadowBlur=12;
+    ctx.shadowOffsetX=5;
+    ctx.shadowOffsetY=6;
+   }
+   if(l.stroke){
+    ctx.lineWidth=l.strokeWidth;
+    ctx.strokeStyle=l.strokeColor;
+    ctx.strokeText(l.text,l.x,l.y);
+   }
+   ctx.fillStyle=l.color;
+   ctx.fillText(l.text,l.x,l.y);
+  }
+
+  if(l.type==='rect'){
+   ctx.fillStyle=l.color;
+   ctx.fillRect(l.x,l.y,l.w,l.h);
+  }
+  ctx.restore();
+
+  if(l.id===selected){
+   ctx.save();
+   ctx.strokeStyle='#65a0ff';
+   ctx.lineWidth=1;
+   ctx.setLineDash([5,4]);
+   ctx.strokeRect(l.x-2,l.y-2,l.w+4,l.h+4);
+   ctx.restore();
+  }
+ }
+
+ if(cropBox){
+  ctx.save();
+  ctx.fillStyle='#0008';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.clearRect(cropBox.x,cropBox.y,cropBox.w,cropBox.h);
+  ctx.strokeStyle='#fff';
+  ctx.lineWidth=2;
+  ctx.setLineDash([6,4]);
+  ctx.strokeRect(cropBox.x,cropBox.y,cropBox.w,cropBox.h);
+  ctx.restore();
+ }
+
+ updateLayers();
+ syncProps();
+}
+
+function updateLayers(){
+ const el=$('layers');
+ el.innerHTML='';
+ [...layers].reverse().forEach(l=>{
+  const d=document.createElement('div');
+  d.className='layer'+(l.id===selected?' selected':'');
+  const eye=document.createElement('span');
+  eye.className='eye';
+  eye.textContent=l.visible?'◉':'○';
+  eye.onclick=e=>{
+   e.stopPropagation();
+   snapshot();l.visible=!l.visible;render();
+  };
+  const name=document.createElement('span');
+  name.className='lname';
+  name.textContent=l.name;
+  d.append(eye,name);
+  d.onclick=()=>{selected=l.id;render()};
+  el.append(d);
+ });
+}
+
+function syncProps(){
+ const l=current();
+ ['posX','posY','objW','objH'].forEach((v,i)=>{
+  $(v).value=l?Math.round([l.x,l.y,l.w,l.h][i]):'';
+ });
+ $('layerOpacity').value=l?.opacity??100;
+ ['brightness','contrast','saturate','blur','hue'].forEach(k=>{
+  $(k).value=l?.[k]??({brightness:100,contrast:100,saturate:100,blur:0,hue:0}[k]);
+ });
+}
+
+function setTool(t){
+ tool=t;
+ document.querySelectorAll('[data-tool]').forEach(b=>{
+  b.classList.toggle('active',b.dataset.tool===t);
+ });
+ canvas.style.cursor=t==='hand'?'grab':t==='eraser'||t==='brush'?'crosshair':'default';
+}
+
+document.querySelectorAll('[data-tool]').forEach(b=>{
+ b.onclick=()=>setTool(b.dataset.tool);
+});
+
+function point(e){
+ const r=canvas.getBoundingClientRect();
+ return {
+  x:(e.clientX-r.left)*canvas.width/r.width,
+  y:(e.clientY-r.top)*canvas.height/r.height
+ };
+}
+
+function hit(p){
+ for(let i=layers.length-1;i>=0;i--){
+  const l=layers[i];
+  if(l.visible&&p.x>=l.x&&p.x<=l.x+l.w&&p.y>=l.y&&p.y<=l.y+l.h)return l;
+ }
+ return null;
+}
+
+function loadLayerCanvas(l){
+ const im=new Image();
+ im.src=l.src;
+ return new Promise(resolve=>{
+  im.onload=()=>{
+   const off=document.createElement('canvas');
+   off.width=im.naturalWidth;
+   off.height=im.naturalHeight;
+   off.getContext('2d').drawImage(im,0,0);
+   resolve(off);
+  };
+ });
+}
+
+async function paintAt(l,points,erase){
+ const off=await loadLayerCanvas(l);
+ const c=off.getContext('2d');
+ c.save();
+ c.lineCap='round';
+ c.lineJoin='round';
+ c.lineWidth=+$('brushSize').value;
+ c.globalAlpha=+$('opacity').value/100;
+ c.globalCompositeOperation=erase?'destination-out':'source-over';
+ c.strokeStyle=$('color').value;
+
+ if(+$('hardness').value<100){
+  c.shadowBlur=c.lineWidth*(100-+$('hardness').value)/100;
+  c.shadowColor=erase?'rgba(0,0,0,1)':$('color').value;
+ }
+ c.beginPath();
+ points.forEach((p,i)=>{
+  const x=(p.x-l.x)/l.w*off.width;
+  const y=(p.y-l.y)/l.h*off.height;
+  if(i===0)c.moveTo(x,y);else c.lineTo(x,y);
+ });
+ if(points.length===1){
+  const p=points[0];
+  const x=(p.x-l.x)/l.w*off.width;
+  const y=(p.y-l.y)/l.h*off.height;
+  c.moveTo(x,y);c.lineTo(x+.1,y+.1);
+ }
+ c.stroke();c.restore();
+
+ l.src=off.toDataURL('image/png');
+ imageCache.delete(l.src);
+ render();
+}
+
+canvas.onpointerdown=e=>{
+ const p=point(e);
+ canvas.setPointerCapture(e.pointerId);
+
+ if(tool==='hand'){
+  drag={hand:true,x:e.clientX,y:e.clientY,
+   sx:workspace.scrollLeft,sy:workspace.scrollTop};
+  canvas.style.cursor='grabbing';return;
+ }
+
+ if(tool==='crop'){
+  cropBox={x:p.x,y:p.y,w:1,h:1};
+  drag={crop:true,start:p};render();return;
+ }
+
+ if(tool==='lasso'){
+  lassoPoints=[p];
+  drag={lasso:true};return;
+ }
+
+ if(tool==='eyedropper'){
+  const d=ctx.getImageData(Math.round(p.x),Math.round(p.y),1,1).data;
+  $('color').value='#'+[d[0],d[1],d[2]].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return;
+ }
+
+ if(tool==='brush'||tool==='eraser'){
+  let l=current();
+  if(!l||!['image','paint'].includes(l.type)){
+   if(tool==='eraser'){
+    status('Сначала выбери растровый слой для стирания.');
+    return;
+   }
+   l=newPaint();
+  }
+  if(!l.visible)return;
+  snapshot();
+  drawing=true;
+  drag={paint:true,layer:l,points:[p],erase:tool==='eraser'};
+  return;
+ }
+
+ if(tool==='rect'){
+  snapshot();
+  const l={id:id(),type:'rect',name:'Фигура',x:p.x,y:p.y,w:0,h:0,color:$('shapeColor').value,visible:true,opacity:100};
+  layers.push(l);selected=l.id;
+  drag={rect:true,layer:l,start:p};
+  return;
+ }
+
+ if(tool==='text'){
+  openText(p);return;
+ }
+
+ const l=hit(p);
+ selected=l?.id||null;
+ if(l){
+  snapshot();
+  drag={move:true,layer:l,start:p,ox:l.x,oy:l.y};
+ }
+ render();
+};
+
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ const p=point(e);
+
+ if(drag.hand){
+  workspace.scrollLeft=drag.sx-(e.clientX-drag.x);
+  workspace.scrollTop=drag.sy-(e.clientY-drag.y);
+  return;
+ }
+
+ if(drag.crop){
+  cropBox={
+   x:Math.min(drag.start.x,p.x),
+   y:Math.min(drag.start.y,p.y),
+   w:Math.abs(p.x-drag.start.x),
+   h:Math.abs(p.y-drag.start.y)
+  };
+  render();return;
+ }
+
+ if(drag.lasso){
+  lassoPoints.push(p);
+  return;
+ }
+
+ if(drag.paint){
+  drag.points.push(p);
+  paintAt(drag.layer,drag.points,drag.erase);
+  return;
+ }
+
+ if(drag.rect){
+  drag.layer.w=p.x-drag.start.x;
+  drag.layer.h=p.y-drag.start.y;
+  render();return;
+ }
+
+ if(drag.move){
+  drag.layer.x=drag.ox+p.x-drag.start.x;
+  drag.layer.y=drag.oy+p.y-drag.start.y;
   render();
+ }
+};
+
+canvas.onpointerup=()=>{
+ if(drag?.lasso){
+  applyLasso();
+ }
+ drag=null;
+ drawing=false;
+ if(tool==='hand')canvas.style.cursor='grab';
+};
+
+async function applyLasso(){
+ const l=current();
+ if(!l||!['image','paint'].includes(l.type)||lassoPoints.length<3){
+  lassoPoints=[];return;
+ }
+ snapshot();
+ const off=await loadLayerCanvas(l);
+ const c=off.getContext('2d');
+ const mask=document.createElement('canvas');
+ mask.width=off.width;mask.height=off.height;
+ const m=mask.getContext('2d');
+ m.beginPath();
+ lassoPoints.forEach((p,i)=>{
+  const x=(p.x-l.x)/l.w*off.width;
+  const y=(p.y-l.y)/l.h*off.height;
+  if(i===0)m.moveTo(x,y);else m.lineTo(x,y);
+ });
+ m.closePath();m.fill();
+ c.globalCompositeOperation='destination-in';
+ c.drawImage(mask,0,0);
+ l.src=off.toDataURL('image/png');
+ lassoPoints=[];
+ render();
+ status('Лассо применено.');
+}
+
+function openText(p={x:70,y:70}){
+ const value=prompt('Введите текст:');
+ if(!value)return;
+ snapshot();
+ const size=+$('textSize').value||100;
+ const l={
+  id:id(),type:'text',name:value.slice(0,25),text:value,
+  x:p.x,y:p.y,w:value.length*size*.7,h:size*1.3,
+  size,font:$('font').value,color:$('textColor').value,
+  stroke:$('textStroke').checked,
+  strokeColor:$('strokeColor').value,
+  strokeWidth:+$('strokeWidth').value,
+  shadow:$('textShadow').checked,
+  visible:true,opacity:100
+ };
+ layers.push(l);selected=l.id;render();
+}
+$('addText').onclick=()=>openText();
+
+$('upload').onchange=e=>{
+ [...e.target.files].forEach(f=>{
+  const r=new FileReader();
+  r.onload=()=>addImage(r.result,f.name);
+  r.readAsDataURL(f);
+ });
+ e.target.value='';
+};
+
+$('newPaint').onclick=()=>newPaint();
+$('retouchLayer').onclick=()=>newPaint('Ретушь');
+$('softBrush').onclick=()=>{
+ $('hardness').value=20;
+ $('opacity').value=25;
+ $('brushSize').value=50;
+ setTool('brush');
+};
+
+$('delete').onclick=()=>{
+ if(!current())return;
+ snapshot();
+ layers=layers.filter(l=>l.id!==selected);
+ selected=layers.at(-1)?.id||null;
+ render();
+};
+
+$('duplicate').onclick=()=>{
+ const l=current();if(!l)return;
+ snapshot();
+ const c={...l,id:id(),name:l.name+' копия',x:l.x+20,y:l.y+20};
+ layers.push(c);selected=c.id;render();
+};
+
+function moveLayer(n){
+ const i=layers.findIndex(l=>l.id===selected);
+ const j=i+n;
+ if(i<0||j<0||j>=layers.length)return;
+ snapshot();
+ [layers[i],layers[j]]=[layers[j],layers[i]];
+ render();
+}
+$('up').onclick=()=>moveLayer(1);
+$('down').onclick=()=>moveLayer(-1);
+
+$('layerOpacity').oninput=()=>{
+ const l=current();if(!l)return;
+ l.opacity=+$('layerOpacity').value;render();
+};
+
+$('applyTransform').onclick=()=>{
+ const l=current();if(!l)return;
+ snapshot();
+ l.x=+$('posX').value||0;
+ l.y=+$('posY').value||0;
+ l.w=Math.max(1,+$('objW').value||l.w);
+ l.h=Math.max(1,+$('objH').value||l.h);
+ render();
+};
+
+['brightness','contrast','saturate','blur','hue'].forEach(k=>{
+ $(k).oninput=()=>{
+  const l=current();
+  if(!l||!['image','paint'].includes(l.type))return;
+  l[k]=+$(k).value;
+  render();
+ };
+});
+
+$('resetFx').onclick=()=>{
+ const l=current();if(!l)return;
+ snapshot();
+ Object.assign(l,{brightness:100,contrast:100,saturate:100,blur:0,hue:0});
+ render();
+};
+
+$('applyFx').onclick=async()=>{
+ const l=current();if(!l||!['image','paint'].includes(l.type))return;
+ snapshot();
+ const im=new Image();
+ im.onload=()=>{
+  const off=document.createElement('canvas');
+  off.width=im.naturalWidth;off.height=im.naturalHeight;
+  const c=off.getContext('2d');
+  c.filter=`brightness(${l.brightness??100}%) contrast(${l.contrast??100}%) saturate(${l.saturate??100}%) blur(${l.blur??0}px) hue-rotate(${l.hue??0}deg)`;
+  c.drawImage(im,0,0);
+  c.filter='none';
+  l.src=off.toDataURL('image/png');
+  Object.assign(l,{brightness:100,contrast:100,saturate:100,blur:0,hue:0});
+  imageCache.clear();render();
+  status('Эффекты применены.');
+ };
+ im.src=l.src;
+};
+
+$('cropApply').onclick=async()=>{
+ const l=current();
+ if(!l||!['image','paint'].includes(l.type)||!cropBox||cropBox.w<3||cropBox.h<3){
+  alert('Выдели область на нужном слое.');return;
+ }
+ const nx=Math.max(l.x,cropBox.x);
+ const ny=Math.max(l.y,cropBox.y);
+ const ex=Math.min(l.x+l.w,cropBox.x+cropBox.w);
+ const ey=Math.min(l.y+l.h,cropBox.y+cropBox.h);
+ if(ex<=nx||ey<=ny)return;
+ snapshot();
+ const im=new Image();
+ im.onload=()=>{
+  const sx=(nx-l.x)/l.w*im.naturalWidth;
+  const sy=(ny-l.y)/l.h*im.naturalHeight;
+  const sw=(ex-nx)/l.w*im.naturalWidth;
+  const sh=(ey-ny)/l.h*im.naturalHeight;
+  const off=document.createElement('canvas');
+  off.width=Math.max(1,Math.round(sw));
+  off.height=Math.max(1,Math.round(sh));
+  off.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,off.width,off.height);
+  l.src=off.toDataURL('image/png');
+  l.x=nx;l.y=ny;l.w=ex-nx;l.h=ey-ny;
+  cropBox=null;imageCache.clear();setTool('select');render();
+ };
+ im.src=l.src;
+};
+$('cropCancel').onclick=()=>{cropBox=null;render()};
+
+$('resizeCanvas').onclick=()=>{
+ const w=Math.max(100,Math.min(3840,+$('canvasW').value||1280));
+ const h=Math.max(100,Math.min(2160,+$('canvasH').value||720));
+ snapshot();
+ canvas.width=w;canvas.height=h;
+ $('sizeLabel').textContent=w+' × '+h;
+ render();
+};
+
+$('newBtn').onclick=()=>{
+ if(!confirm('Создать новый проект?'))return;
+ snapshot();
+ layers=[];selected=null;cropBox=null;
+ canvas.width=1280;canvas.height=720;
+ $('sizeLabel').textContent='1280 × 720';
+ render();
+};
+
+$('undo').onclick=undo;
+$('redo').onclick=redo;
+
+$('export').onclick=()=>{
+ const old=selected;selected=null;
+ render();
+ const a=document.createElement('a');
+ a.download='MAIXT-preview.png';
+ a.href=canvas.toDataURL('image/png');
+ a.click();
+ selected=old;render();
+};
+
+$('saveProject').onclick=()=>{
+ const data=JSON.stringify({
+  app:'MAIXTOSHOP',
+  version:2,
+  width:canvas.width,
+  height:canvas.height,
+  layers
+ });
+ const blob=new Blob([data],{type:'application/json'});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='maixt-project.maixt';
+ a.click();
+ URL.revokeObjectURL(a.href);
+ status('Проект сохранён.');
+};
+
+$('openProject').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{
+  try{
+   const d=JSON.parse(r.result);
+   if(d.app!=='MAIXTOSHOP')throw Error('Неверный формат');
+   snapshot();
+   canvas.width=d.width;canvas.height=d.height;
+   layers=d.layers;selected=layers.at(-1)?.id||null;
+   $('sizeLabel').textContent=d.width+' × '+d.height;
+   imageCache.clear();render();
+   status('Проект открыт.');
+  }catch(err){alert('Не удалось открыть проект: '+err.message)}
+ };
+ r.readAsText(f);
+ e.target.value='';
+};
+
+$('fontUpload').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const url=URL.createObjectURL(f);
+ const family='MaixtFont'+fonts.length;
+ try{
+  const face=new FontFace(family,`url(${url})`);
+  await face.load();document.fonts.add(face);
+  fonts.push({family,url,name:f.name});
+  const option=document.createElement('option');
+  option.value=family;option.textContent=f.name;
+  $('font').append(option);
+  $('fontList').textContent='Загружен: '+f.name;
+ }catch(err){alert('Не удалось загрузить шрифт.')}
+};
+
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,textarea,select'))return;
+ const k=e.key.toLowerCase();
+ if(k==='v')setTool('select');
+ if(k==='h')setTool('hand');
+ if(k==='b')setTool('brush');
+ if(k==='e')setTool('eraser');
+ if(k==='t')setTool('text');
+ if(k==='c')setTool('crop');
+ if(k==='l')setTool('lasso');
+ if(e.key==='Escape'){cropBox=null;drag=null;render()}
+ if(e.key==='Delete')$('delete').click();
+ if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undo()}
+ if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo()}
+});
+
+$('workspace').addEventListener('wheel',e=>{
+ if(e.ctrlKey){
+  e.preventDefault();
+  const scale=e.deltaY>0?.9:1.1;
+  const old=canvas.style.width?parseFloat(canvas.style.width)/canvas.width:1;
+  const next=Math.max(.15,Math.min(3,old*scale));
+  canvas.style.width=canvas.width*next+'px';
+  canvas.style.height=canvas.height*next+'px';
+  $('zoomLabel').textContent=Math.round(next*100)+'%';
+ }
+},{passive:false});
+
+render();
+</script>
+
+<script type="module">
+const status=document.getElementById('aiStatus');
+const button=document.getElementById('removeBg');
+let removeFn=null;
+
+button.onclick=async()=>{
+ const l=window.__maixtGetCurrent?.();
+ if(!l||l.type!=='image'){
+  status.textContent='Выбери фотографию.';
+  return;
+ }
+ button.disabled=true;
+ try{
+  status.textContent='Загружаю модель удаления фона...';
+  if(!removeFn){
+   const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+   removeFn=mod.removeBackground;
+  }
+  const response=await fetch(l.src);
+  const blob=await response.blob();
+  status.textContent='ИИ обрабатывает фотографию...';
+  const result=await removeFn(blob,{
+   model:'medium',
+   output:{format:'image/png',quality:1},
+   publicPath:'https://staticimgly.com/@imgly/background-removal-data/1.5.5/dist/'
+  });
+  const reader=new FileReader();
+  reader.onload=()=>{
+   window.__maixtSetImage?.(l.id,reader.result);
+   status.textContent='Готово! Прозрачный фон сохранён.';
+  };
+  reader.readAsDataURL(result);
+ }catch(e){
+  console.error(e);
+  status.textContent='Ошибка ИИ. Проверь интернет и консоль браузера.';
+ }finally{
+  button.disabled=false;
+ }
 };
 </script>
-<script type="module">
-const statusEl = document.getElementById('aiStatus');
-const removeButton = document.getElementById('removeBg');
-let removeBackgroundFn = null;
-let loadingModel = null;
-async function loadAiModel() {
-  if (removeBackgroundFn) return removeBackgroundFn;
-  if (!loadingModel) {
-    statusEl.textContent = 'Загружаю ИИ-модель… При первом запуске это может занять время.';
-    loadingModel = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm')
-      .then(mod => { removeBackgroundFn = mod.removeBackground; return removeBackgroundFn; })
-      .catch(err => { loadingModel = null; throw err; });
-  }
-  return loadingModel;
-}
-removeButton.addEventListener('click', async () => {
-  const layer = window.__maixtCurrentLayer ? window.__maixtCurrentLayer() : null;
-  if (!layer || layer.type !== 'image') {
-    statusEl.textContent = 'Сначала выбери слой с фотографией в списке слоёв.';
-    return;
-  }
-  removeButton.disabled = true;
-  try {
-    const removeBackground = await loadAiModel();
-    statusEl.textContent = 'ИИ анализирует изображение…';
-    const response = await fetch(layer.src);
-    const inputBlob = await response.blob();
-    const resultBlob = await removeBackground(inputBlob, {
-      model: 'medium',
-      output: { format: 'image/png', quality: 1 },
-      publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.5.5/dist/'
-    });
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (window.__maixtApplyBackgroundResult) {
-        window.__maixtApplyBackgroundResult(layer.id, reader.result);
-        statusEl.textContent = 'Готово! Фон удалён, прозрачность сохранена.';
-      }
-    };
-    reader.onerror = () => { statusEl.textContent = 'Не удалось прочитать результат.'; };
-    reader.readAsDataURL(resultBlob);
-  } catch (err) {
-    console.error(err);
-    statusEl.textContent = 'Не получилось запустить ИИ. Проверь интернет и открой файл в актуальном Chrome/Edge. Подробности в консоли браузера.';
-  } finally {
-    removeButton.disabled = false;
-  }
-});
+
+<script>
+window.__maixtGetCurrent=()=>current();
+window.__maixtSetImage=(layerId,src)=>{
+ const l=layers.find(x=>x.id===layerId);
+ if(!l)return;
+ snapshot();
+ l.src=src;
+ l.name=l.name.replace(/\.[^.]+$/,'')+' без фона';
+ imageCache.clear();render();
+};
 </script>
-</body></html>
+</body>
+</html>
