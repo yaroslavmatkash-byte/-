@@ -74,7 +74,351 @@ $('fontUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;const 
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;const k=e.key.toLowerCase();if(k==='v')setTool('select');if(k==='h')setTool('hand');if(k==='b')setTool('brush');if(k==='e')setTool('eraser');if(k==='t')setTool('text');if(k==='c')setTool('crop');if(e.key==='Escape'){cropBox=null;drag=null;scheduleRender()}if(e.key==='Delete')$('delete').click();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undo()}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo()}});
 workspace.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom=Math.max(.15,Math.min(3,zoom*(e.deltaY>0?.9:1.1)));canvas.style.width=canvas.width*zoom+'px';canvas.style.height=canvas.height*zoom+'px';$('zoomLabel').textContent=Math.round(zoom*100)+'%'},{passive:false});
 window.__maixtGetCurrent=()=>current();window.__maixtSetImage=(layerId,src)=>{const l=layers.find(x=>x.id===layerId);if(!l)return;snapshot();const im=new Image();im.onload=()=>{const c=makeCanvas(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);l._surface=c;l.pixelW=c.width;l.pixelH=c.height;l.name=l.name.replace(/\.[^.]+$/,'')+' без фона';scheduleRender()};im.src=src};
-scheduleRender();
+/* =====================================================
+   МАЙКСТОШОП 2.1 — PERFORMANCE PATCH + РУЧНАЯ ОБРЕЗКА
+   Вставить перед последним scheduleRender();
+===================================================== */
+
+// 1. ОПТИМИЗАЦИЯ: не обновляем DOM при каждом движении кисти
+
+let maixtPainting = false;
+
+const oldUpdateLayers = updateLayers;
+updateLayers = function () {
+    if (maixtPainting) return;
+    oldUpdateLayers();
+};
+
+const oldSyncProps = syncProps;
+syncProps = function () {
+    if (maixtPainting) return;
+    oldSyncProps();
+};
+
+// 2. БЫСТРАЯ КИСТЬ: убираем тяжёлые эффекты из каждого штриха
+
+drawBrushPoint = function (l, p, prev, erase) {
+    const c = layerSurface(l);
+    const g = c.getContext('2d', { willReadFrequently: false });
+
+    const x = (p.x - l.x) / l.w * c.width;
+    const y = (p.y - l.y) / l.h * c.height;
+
+    const scale = (c.width / l.w + c.height / l.h) / 2;
+    const size = Math.max(1, +$('brushSize').value * scale);
+
+    g.save();
+    g.globalAlpha = +$('opacity').value / 100;
+    g.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = size;
+    g.strokeStyle = $('color').value;
+
+    const hardness = +$('hardness').value;
+
+    if (hardness < 100) {
+        g.shadowBlur = size * (100 - hardness) / 100;
+        g.shadowColor = erase ? '#000' : $('color').value;
+    }
+
+    g.beginPath();
+
+    if (prev) {
+        const px = (prev.x - l.x) / l.w * c.width;
+        const py = (prev.y - l.y) / l.h * c.height;
+        g.moveTo(px, py);
+        g.lineTo(x, y);
+    } else {
+        g.arc(x, y, size / 2, 0, Math.PI * 2);
+    }
+
+    g.stroke();
+    g.restore();
+};
+
+// 3. РУЧНАЯ ОБРЕЗКА КИСТЬЮ
+
+let maixtMask = null;
+let maixtMaskLayer = null;
+
+const maskButton = document.createElement('button');
+maskButton.className = 'tool';
+maskButton.dataset.tool = 'mask';
+maskButton.title = 'Выделение кистью';
+maskButton.textContent = '✂';
+$('eraser').before?.(maskButton);
+
+if (!maskButton.parentElement) {
+    document.querySelector('[data-tool="eraser"]').after(maskButton);
+}
+
+const cropSection = [...document.querySelectorAll('.section')]
+    .find(s => s.textContent.includes('ИИ и вырезание'));
+
+const manualControls = document.createElement('div');
+manualControls.innerHTML = `
+    <div class="section">
+        <h3>Ручное вырезание</h3>
+        <p class="small">
+            Выбери инструмент ✂ и закрась область,
+            которую нужно оставить. Затем нажми «Вырезать».
+        </p>
+        <button class="wide primary" id="manualCut">
+            ✂ Вырезать по выделению
+        </button>
+        <button class="wide" id="manualInvert">
+            Инвертировать выделение
+        </button>
+        <button class="wide" id="manualClear">
+            Сбросить выделение
+        </button>
+    </div>
+`;
+
+if (cropSection) cropSection.before(manualControls);
+
+function createMask(l) {
+    maixtMask = makeCanvas(l._surface.width, l._surface.height);
+    maixtMaskLayer = l.id;
+}
+
+function drawMask(p, prev) {
+    const l = current();
+
+    if (!l || !l._surface) return;
+
+    if (!maixtMask || maixtMaskLayer !== l.id) {
+        createMask(l);
+    }
+
+    const g = maixtMask.getContext('2d');
+
+    const x = (p.x - l.x) / l.w * maixtMask.width;
+    const y = (p.y - l.y) / l.h * maixtMask.height;
+
+    const scale = (maixtMask.width / l.w +
+                   maixtMask.height / l.h) / 2;
+
+    const size = Math.max(1, +$('brushSize').value * scale);
+
+    g.save();
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = '#fff';
+    g.fillStyle = '#fff';
+    g.lineWidth = size;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    g.beginPath();
+
+    if (prev) {
+        const px = (prev.x - l.x) / l.w * maixtMask.width;
+        const py = (prev.y - l.y) / l.h * maixtMask.height;
+        g.moveTo(px, py);
+        g.lineTo(x, y);
+    } else {
+        g.arc(x, y, size / 2, 0, Math.PI * 2);
+    }
+
+    g.stroke();
+    g.restore();
+}
+
+// Показываем выделение поверх изображения
+
+const originalRender = render;
+
+render = function () {
+    originalRender();
+
+    if (!maixtMask || !maixtMaskLayer) return;
+
+    const l = layers.find(x => x.id === maixtMaskLayer);
+
+    if (!l || !l.visible) return;
+
+    const overlay = makeCanvas(maixtMask.width, maixtMask.height);
+    const g = overlay.getContext('2d');
+
+    g.fillStyle = '#ff267b';
+    g.fillRect(0, 0, overlay.width, overlay.height);
+
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(maixtMask, 0, 0);
+
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.drawImage(overlay, l.x, l.y, l.w, l.h);
+    ctx.restore();
+};
+
+// Инструмент выделения
+
+const previousDown = canvas.onpointerdown;
+const previousMove = canvas.onpointermove;
+const previousUp = canvas.onpointerup;
+
+canvas.onpointerdown = function (e) {
+    if (tool !== 'mask') {
+        return previousDown.call(this, e);
+    }
+
+    const l = current();
+
+    if (!l || !['image', 'paint'].includes(l.type)) {
+        status('Выбери растровый слой');
+        return;
+    }
+
+    if (!l._surface) {
+        status('Слой ещё загружается');
+        return;
+    }
+
+    const p = point(e);
+
+    if (!maixtMask || maixtMaskLayer !== l.id) {
+        createMask(l);
+    }
+
+    maixtPainting = true;
+    canvas.setPointerCapture(e.pointerId);
+
+    drag = {
+        mask: true,
+        last: p
+    };
+
+    drawMask(p, null);
+    scheduleRender();
+};
+
+canvas.onpointermove = function (e) {
+    if (tool !== 'mask' || !drag?.mask) {
+        return previousMove.call(this, e);
+    }
+
+    const p = point(e);
+
+    drawMask(p, drag.last);
+    drag.last = p;
+
+    scheduleRender();
+};
+
+canvas.onpointerup = function (e) {
+    if (drag?.mask) {
+        drag = null;
+        maixtPainting = false;
+        status('Выделение обновлено');
+        scheduleRender();
+        return;
+    }
+
+    return previousUp.call(this, e);
+};
+
+// Вырезаем всё, кроме закрашенной кистью области
+
+$('manualCut').onclick = function () {
+    const l = current();
+
+    if (!l || !maixtMask || maixtMaskLayer !== l.id) {
+        status('Сначала выдели область кистью');
+        return;
+    }
+
+    if (!l._surface) return;
+
+    snapshot();
+
+    const g = l._surface.getContext('2d');
+
+    g.save();
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(
+        maixtMask,
+        0, 0,
+        l._surface.width,
+        l._surface.height
+    );
+    g.restore();
+
+    maixtMask = null;
+    maixtMaskLayer = null;
+
+    status('Объект вырезан!');
+    scheduleRender();
+};
+
+// Инверсия выделения
+
+$('manualInvert').onclick = function () {
+    if (!maixtMask) return;
+
+    const g = maixtMask.getContext('2d');
+
+    const inverted = makeCanvas(maixtMask.width, maixtMask.height);
+    const ig = inverted.getContext('2d');
+
+    ig.fillStyle = '#fff';
+    ig.fillRect(0, 0, inverted.width, inverted.height);
+
+    ig.globalCompositeOperation = 'destination-out';
+    ig.drawImage(maixtMask, 0, 0);
+
+    maixtMask = inverted;
+
+    scheduleRender();
+};
+
+// Сброс выделения
+
+$('manualClear').onclick = function () {
+    maixtMask = null;
+    maixtMaskLayer = null;
+    status('Выделение сброшено');
+    scheduleRender();
+};
+
+// Переключение инструмента
+
+maskButton.onclick = () => setTool('mask');
+
+// Клавиша M — ручное выделение
+
+document.addEventListener('keydown', e => {
+    if (e.target.matches('input,textarea,select')) return;
+
+    if (e.key.toLowerCase() === 'm') {
+        setTool('mask');
+    }
+});
+
+// 4. УСКОРЕНИЕ ПЕРЕРИСОВКИ
+
+const originalScheduleRender = scheduleRender;
+
+scheduleRender = function () {
+    if (renderQueued) return;
+
+    renderQueued = true;
+
+    requestAnimationFrame(() => {
+        renderQueued = false;
+        render();
+    });
+};
+
+// 5. ОБНОВЛЯЕМ ИНТЕРФЕЙС
+
+oldUpdateLayers();
+oldSyncProps();
+
+status('МАЙКСТОШОП 2.1 — оптимизация включена');
+  scheduleRender();
 </script>
 <script type="module">
 const status=document.getElementById('aiStatus'),button=document.getElementById('removeBg');let removeFn=null;button.onclick=async()=>{const l=window.__maixtGetCurrent?.();if(!l||l.type!=='image'){status.textContent='Выбери фотографию.';return}button.disabled=true;try{status.textContent='Загружаю модель удаления фона…';if(!removeFn){const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');removeFn=mod.removeBackground}const blob=await (await fetch(l._surface.toDataURL('image/png'))).blob();status.textContent='ИИ обрабатывает фотографию…';const result=await removeFn(blob,{model:'medium',output:{format:'image/png',quality:1},publicPath:'https://staticimgly.com/@imgly/background-removal-data/1.5.5/dist/'});const reader=new FileReader();reader.onload=()=>{window.__maixtSetImage?.(l.id,reader.result);status.textContent='Готово! Фон удалён.'};reader.readAsDataURL(result)}catch(e){console.error(e);status.textContent='Ошибка ИИ. Проверь интернет и консоль.'}finally{button.disabled=false}};
