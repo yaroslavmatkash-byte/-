@@ -181,15 +181,6 @@ h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#aebdd2;marg
  </div>
 
  <div class="section">
-  <h3>Шаблоны превью</h3>
-  <button class="wide" data-template="gaming">Игровое превью</button>
-  <button class="wide" data-template="horror">Хоррор</button>
-  <button class="wide" data-template="stream">Превью стрима</button>
-  <button class="wide" data-template="reaction">Реакция / мем</button>
-  <p class="small">Шаблон добавляет фон и редактируемые текстовые слои. Изображения и персонажей можно добавить отдельно.</p>
- </div>
-
- <div class="section">
   <h3>Выделение и обрезка</h3>
   <button class="wide" id="lassoApply">Оставить область лассо</button>
   <button class="wide" id="lassoCancel">Сбросить лассо</button>
@@ -500,7 +491,73 @@ $('textContent').oninput=()=>{
  l.text=$('textContent').value;l.name=l.text.slice(0,25)||'Текст';l.w=Math.max(40,l.text.length*l.size*.8);scheduleRender();
 };
 ['textSize','textColor','font','textStroke','strokeColor','strokeWidth','textShadow','textAlign'].forEach(k=>$(k).addEventListener('change',updateTextProp));
+function getResizeHandle(p,l){
+ if(!l)return -1;
 
+ const a=-(l.rotation||0)*Math.PI/180;
+ const dx=p.x-(l.x+l.w/2);
+ const dy=p.y-(l.y+l.h/2);
+
+ const lx=dx*Math.cos(a)-dy*Math.sin(a);
+ const ly=dx*Math.sin(a)+dy*Math.cos(a);
+
+ const handles=[
+  [-l.w/2,-l.h/2],
+  [0,-l.h/2],
+  [l.w/2,-l.h/2],
+  [l.w/2,0],
+  [l.w/2,l.h/2],
+  [0,l.h/2],
+  [-l.w/2,l.h/2],
+  [-l.w/2,0]
+ ];
+
+ const radius=14/zoom;
+
+ for(let i=0;i<handles.length;i++){
+  const [hx,hy]=handles[i];
+  if(Math.hypot(lx-hx,ly-hy)<=radius){
+   return i;
+  }
+ }
+ return -1;
+}
+
+function resizeLayerFromDrag(d,p){
+ const l=d.layer;
+ const o=d.original;
+
+ const a=(o.rotation||0)*Math.PI/180;
+ const dx=p.x-(o.x+o.w/2);
+ const dy=p.y-(o.y+o.h/2);
+
+ const lx=dx*Math.cos(a)-dy*Math.sin(a);
+ const ly=dx*Math.sin(a)+dy*Math.cos(a);
+
+ let left=0,top=0,right=o.w,bottom=o.h;
+
+ const mx=lx-d.startLocal.x;
+ const my=ly-d.startLocal.y;
+
+ if([0,6,7].includes(d.handle))left=Math.min(right-1,d.edges.left+mx);
+ if([0,1,2].includes(d.handle))top=Math.min(bottom-1,d.edges.top+my);
+ if([2,3,4].includes(d.handle))right=Math.max(left+1,d.edges.right+mx);
+ if([4,5,6].includes(d.handle))bottom=Math.max(top+1,d.edges.bottom+my);
+
+ const nw=right-left;
+ const nh=bottom-top;
+
+ const centerX=(left+right)/2-o.w/2;
+ const centerY=(top+bottom)/2-o.h/2;
+
+ const worldX=centerX*Math.cos(a)-centerY*Math.sin(a);
+ const worldY=centerX*Math.sin(a)+centerY*Math.cos(a);
+
+ l.w=nw;
+ l.h=nh;
+ l.x=o.x+o.w/2+worldX-nw/2;
+ l.y=o.y+o.h/2+worldY-nh/2;
+}
 canvas.onpointerdown=e=>{
  const p=point(e);canvas.setPointerCapture(e.pointerId);
  if(tool==='hand'){drag={hand:true,x:e.clientX,y:e.clientY,sx:workspace.scrollLeft,sy:workspace.scrollTop};return}
@@ -534,13 +591,57 @@ canvas.onpointerdown=e=>{
  }
  if(tool==='text'){openText(p);return}
  let l=current();
- if(l&&p.x>=l.x-10&&p.x<=l.x+l.w+10&&p.y>=l.y-10&&p.y<=l.y+l.h+10){
-  snapshot('Трансформация');drag={move:true,layer:l,start:p,ox:l.x,oy:l.y};
- }else{
-  l=hit(p);selected=l?.id||null;
-  if(l){snapshot('Перемещение');drag={move:true,layer:l,start:p,ox:l.x,oy:l.y}}
+
+if(l&&tool==='select'){
+ const handle=getResizeHandle(p,l);
+
+ if(handle!==-1){
+  snapshot('Изменение размера');
+
+  const a=-(l.rotation||0)*Math.PI/180;
+  const dx=p.x-(l.x+l.w/2);
+  const dy=p.y-(l.y+l.h/2);
+
+  const startLocal={
+   x:dx*Math.cos(a)-dy*Math.sin(a),
+   y:dx*Math.sin(a)+dy*Math.cos(a)
+  };
+
+  drag={
+   resize:true,
+   layer:l,
+   handle,
+   startLocal,
+   original:{
+    x:l.x,y:l.y,w:l.w,h:l.h,
+    rotation:l.rotation||0
+   },
+   edges:{
+    left:0,
+    top:0,
+    right:l.w,
+    bottom:l.h
+   }
+  };
+
+  scheduleRender();
+  return;
  }
- scheduleRender();
+}
+
+if(l&&p.x>=l.x-10&&p.x<=l.x+l.w+10&&p.y>=l.y-10&&p.y<=l.y+l.h+10){
+ snapshot('Трансформация');
+ drag={move:true,layer:l,start:p,ox:l.x,oy:l.y};
+}else{
+ l=hit(p);
+ selected=l?.id||null;
+ if(l){
+  snapshot('Перемещение');
+  drag={move:true,layer:l,start:p,ox:l.x,oy:l.y};
+ }
+}
+
+scheduleRender();
 };
 function stampDraw(l,p){
  if(!stampSource||!l._surface)return;
@@ -553,6 +654,11 @@ function stampDraw(l,p){
 }
 canvas.onpointermove=e=>{
  if(!drag)return;const p=point(e);
+  if(drag.resize){
+  resizeLayerFromDrag(drag,p);
+  scheduleRender();
+  return;
+ }
  if(drag.hand){workspace.scrollLeft=drag.sx-(e.clientX-drag.x);workspace.scrollTop=drag.sy-(e.clientY-drag.y);return}
  if(drag.crop){cropBox={x:Math.min(drag.start.x,p.x),y:Math.min(drag.start.y,p.y),w:Math.abs(p.x-drag.start.x),h:Math.abs(p.y-drag.start.y)};scheduleRender();return}
  if(drag.paint){drawBrushPoint(drag.layer,p,drag.last,drag.erase);drag.last=p;scheduleRender();return}
