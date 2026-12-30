@@ -1704,3 +1704,196 @@ a:focus-visible {
     animation: none !important;
   }
 }
+
+/* =================================
+   MAIXT TOWER — 3D NAVIGATION
+================================= */
+
+.tower-home {
+  position: relative;
+  height: calc(100vh - 70px);
+  min-height: 650px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at center,
+    #22205a 0%,
+    #101332 42%,
+    #070a20 100%);
+}
+
+#towerCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.tower-intro {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  width: 100%;
+  padding: 30px 20px;
+  transition: opacity .6s, transform .8s;
+}
+
+.tower-intro.leaving {
+  opacity: 0;
+  transform: scale(1.7);
+  pointer-events: none;
+}
+
+.tower-caption {
+  font-size: 11px;
+  letter-spacing: 6px;
+  color: #a78aff;
+  font-weight: 800;
+}
+
+.tower-letter {
+  font-family: 'Russo One', sans-serif;
+  font-size: clamp(190px, 30vw, 360px);
+  line-height: 1;
+  background: linear-gradient(140deg,#7ce3ff,#567aff 45%,#a16bff);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 20px 35px #7355ff55);
+  animation: towerFloat 4s ease-in-out infinite;
+}
+
+@keyframes towerFloat {
+  0%,100% { transform: translateY(0) rotateY(-8deg); }
+  50% { transform: translateY(-13px) rotateY(8deg); }
+}
+
+.tower-title {
+  font: 40px 'Russo One', sans-serif;
+  letter-spacing: 8px;
+  margin-top: -15px;
+}
+
+.tower-subtitle {
+  color: #a8b5e5;
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-top: 12px;
+}
+
+.tower-menu {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 35px auto 0;
+}
+
+.tower-menu button {
+  min-width: 135px;
+  padding: 15px 20px;
+  border: 1px solid #8e7aff66;
+  border-radius: 9px;
+  background: #171a43cc;
+  color: white;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: .3s;
+}
+
+.tower-menu button span {
+  color: #8bdfff;
+  margin-left: 12px;
+}
+
+.tower-menu button:hover {
+  background: linear-gradient(120deg,#277dff,#895aff);
+  transform: translateY(-5px);
+  box-shadow: 0 12px 35px #775aff55;
+}
+
+.tower-hint {
+  color: #8e9ac7;
+  font-size: 9px;
+  letter-spacing: 2px;
+  margin-top: 35px;
+}
+
+.tower-loading {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tower-loading span {
+  color: #a78aff;
+  letter-spacing: 4px;
+  font-size: 10px;
+}
+
+.tower-loading strong {
+  font: 28px 'Russo One';
+  color: white;
+}
+
+.tower-loading.active {
+  opacity: 1;
+}
+
+.tower-back {
+  position: fixed;
+  z-index: 50;
+  left: 25px;
+  bottom: 25px;
+  display: none;
+  padding: 14px 20px;
+  background: #15193ddd;
+  border: 1px solid #a78aff;
+  border-radius: 10px;
+  color: white;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.tower-back.visible {
+  display: block;
+}
+
+@media(max-width:620px) {
+  .tower-home {
+    min-height: 750px;
+  }
+
+  .tower-title {
+    font-size: 30px;
+  }
+
+  .tower-menu {
+    max-width: 330px;
+    gap: 8px;
+  }
+
+  .tower-menu button {
+    min-width: 135px;
+    padding: 13px 10px;
+  }
+
+  .tower-subtitle {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+}
