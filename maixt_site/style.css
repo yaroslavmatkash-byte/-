@@ -1180,3 +1180,435 @@ footer p, footer > a:last-child {
   font-weight: 800;
   margin-top: auto;
 }
+
+/* =====================================
+   МАЙКСТ 2.0 — BLUE / PURPLE EDITION
+===================================== */
+
+:root {
+  --bg: #080b20;
+  --panel: rgba(17, 22, 53, .88);
+  --blue: #438bff;
+  --cyan: #65caff;
+  --purple: #a16bff;
+  --text: #f5f5ff;
+  --muted: #aeb5d4;
+  --line: rgba(143, 126, 255, .20);
+  --purple-glow: rgba(137, 83, 255, .18);
+}
+
+html {
+  background: #080b20;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #080b20;
+  background-image:
+    radial-gradient(ellipse at 80% 10%, rgba(106, 65, 220, .16), transparent 38%),
+    radial-gradient(ellipse at 10% 45%, rgba(35, 104, 255, .12), transparent 38%),
+    url("/assets/maixt-background.png.webp");
+  background-position: center top;
+  background-size: 100% auto;
+  background-repeat: repeat-y;
+}
+
+/* ШАПКА */
+
+.topbar {
+  height: 70px;
+  background: rgba(8, 10, 31, .88);
+  border-bottom: 1px solid rgba(153, 125, 255, .20);
+  box-shadow: 0 8px 35px rgba(0,0,0,.12);
+}
+
+.brand-mark {
+  width: 35px;
+  height: 35px;
+  min-width: 35px;
+  font-size: 20px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #55c5ff, #7654ff);
+  color: white;
+  box-shadow: 0 5px 22px rgba(105, 91, 255, .3);
+}
+
+.brand small {
+  color: #aa91ff;
+}
+
+nav {
+  gap: 21px;
+}
+
+nav a {
+  position: relative;
+  transition: color .25s ease;
+}
+
+nav a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -7px;
+  width: 0;
+  height: 2px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #55c5ff, #a16bff);
+  transition: width .25s ease;
+}
+
+nav a:hover::after {
+  width: 100%;
+}
+
+nav a:hover,
+.text-link:hover {
+  color: #b69aff;
+}
+
+/* ЗАГОЛОВКИ */
+
+h1 em,
+h2 em {
+  background: linear-gradient(100deg, #69caff, #9b79ff 65%, #c18bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow {
+  color: #a78aff;
+  letter-spacing: 2.5px;
+}
+
+.dot {
+  background: #a77aff;
+  box-shadow: 0 0 12px #a77aff;
+}
+
+/* КНОПКИ */
+
+.primary-btn {
+  background: linear-gradient(110deg, #398fff, #8058ff);
+  color: white;
+  box-shadow: 0 8px 25px rgba(100, 82, 255, .22);
+}
+
+.primary-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(120, 85, 255, .35);
+}
+
+.secondary-btn {
+  border: 1px solid rgba(151, 125, 255, .38);
+  background: rgba(115, 93, 210, .09);
+}
+
+.secondary-btn:hover {
+  border-color: #a78aff;
+  background: rgba(130, 98, 255, .15);
+}
+
+/* СОЦИАЛЬНЫЕ СЕТИ */
+
+.socials {
+  gap: 10px;
+  max-width: 445px;
+}
+
+.social-btn {
+  min-height: 60px;
+  padding: 10px 12px;
+  gap: 10px;
+  border-radius: 12px;
+  background: rgba(20, 25, 57, .88);
+  border-color: rgba(155, 140, 255, .16);
+}
+
+.social-btn:hover {
+  background: rgba(34, 36, 82, .96);
+  transform: translateY(-3px);
+}
+
+.social-icon {
+  width: 33px;
+  height: 33px;
+  min-width: 33px;
+  font-size: 16px;
+  border-radius: 9px;
+}
+
+.social-info strong {
+  font-size: 10px;
+}
+
+.social-info small {
+  font-size: 9px;
+}
+
+.social-arrow {
+  font-size: 13px;
+}
+
+/* БОЛЬШАЯ БУКВА М */
+
+.hero-glow {
+  background: rgba(111, 77, 255, .34);
+  filter: blur(85px);
+}
+
+.hero-cube {
+  color: #719aff;
+  text-shadow:
+    2px 2px 0 #4166c9,
+    4px 4px 0 #3546a6,
+    7px 8px 0 #282c7e,
+    12px 15px 20px #0009,
+    0 0 50px rgba(126, 99, 255, .3);
+}
+
+/* НИЖНЯЯ ПОЛОСА */
+
+.hero-bottom {
+  border-color: rgba(151, 125, 255, .2);
+  background: rgba(10, 11, 34, .35);
+  color: #a5a2d4;
+}
+
+/* СЕКЦИИ */
+
+.section {
+  position: relative;
+}
+
+.section h2 {
+  letter-spacing: .3px;
+}
+
+.photo-promo,
+.news-section {
+  background: transparent;
+}
+
+.photo-promo p {
+  color: #b5b7d8;
+}
+
+/* КАРТОЧКИ */
+
+.thumb-card {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 29, 68, .96),
+    rgba(13, 17, 46, .96)
+  );
+  border: 1px solid rgba(145, 123, 255, .19);
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(0,0,0,.12);
+  transition:
+    transform .3s ease,
+    border-color .3s ease,
+    box-shadow .3s ease;
+}
+
+.thumb-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(155, 125, 255, .65);
+  box-shadow: 0 15px 40px rgba(78, 57, 180, .2);
+}
+
+.thumb-button img {
+  transition: transform .4s ease;
+}
+
+.thumb-card:hover .thumb-button img {
+  transform: scale(1.035);
+}
+
+.thumb-meta {
+  padding: 15px 16px 17px;
+}
+
+.thumb-meta h3 {
+  color: #f5f3ff;
+  line-height: 1.5;
+}
+
+.thumb-meta span {
+  color: #a58bff;
+  letter-spacing: 1.5px;
+}
+
+/* КНОПКА ПРОСМОТРА */
+
+.play {
+  width: 43px;
+  height: 43px;
+  font-size: 16px;
+  background: linear-gradient(135deg, #438fff, #9862ff);
+  box-shadow: 0 5px 25px rgba(90, 75, 255, .4);
+  transition: .25s ease;
+}
+
+.video-card .thumb-button:hover .play {
+  transform: translate(-50%, -50%) scale(1.12);
+  background: linear-gradient(135deg, #69caff, #a16bff);
+  color: white;
+}
+
+/* ФОТОГАЛЕРЕЯ */
+
+.photo-subscribe {
+  background: linear-gradient(110deg, #397eff, #8758f4);
+  box-shadow: 0 8px 28px rgba(110, 75, 255, .25);
+  border-radius: 13px;
+  transition: .25s ease;
+}
+
+.photo-subscribe:hover {
+  background: linear-gradient(110deg, #5798ff, #a078ff);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 35px rgba(110, 75, 255, .35);
+}
+
+/* НОВОСТИ */
+
+.news-card,
+.info-panel,
+.opinion-card,
+.comments-history > * {
+  background: linear-gradient(
+    145deg,
+    rgba(25, 29, 72, .94),
+    rgba(13, 17, 46, .96)
+  );
+  border: 1px solid rgba(148, 125, 255, .2);
+  border-radius: 16px;
+}
+
+.news-date,
+.opinion-number {
+  color: #a78aff;
+}
+
+/* ПОЛЯ И ФОРМЫ */
+
+.comment-form {
+  background: rgba(20, 24, 59, .94);
+  border-color: rgba(150, 128, 255, .22);
+}
+
+.comment-form input,
+.comment-form textarea {
+  background: #0c102c;
+  border-color: #424477;
+  border-radius: 10px;
+}
+
+.comment-form input:focus,
+.comment-form textarea:focus {
+  border-color: #9878ff;
+  box-shadow: 0 0 0 3px rgba(152, 120, 255, .12);
+}
+
+/* ИГРЫ */
+
+.game-chips span {
+  background: linear-gradient(
+    135deg,
+    rgba(43, 82, 170, .45),
+    rgba(103, 62, 181, .35)
+  );
+  border-color: rgba(145, 126, 255, .3);
+  border-radius: 10px;
+  transition: .25s ease;
+}
+
+.game-chips span:hover {
+  transform: translateY(-3px);
+  border-color: #a78aff;
+}
+
+/* ЛАЙТБОКС */
+
+.lightbox {
+  background: rgba(5, 6, 24, .96);
+  backdrop-filter: blur(12px);
+}
+
+.lightbox img {
+  border: 1px solid rgba(157, 127, 255, .25);
+}
+
+/* ПОДВАЛ */
+
+footer {
+  background: rgba(8, 10, 31, .94);
+  border-color: rgba(145, 125, 255, .2);
+}
+
+/* ПЛАВНЫЕ ПЕРЕХОДЫ */
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #a78aff;
+  outline-offset: 4px;
+}
+
+/* АДАПТИВНОСТЬ */
+
+@media (max-width: 850px) {
+  nav {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  .topbar {
+    height: 65px;
+  }
+
+  nav {
+    background: rgba(12, 13, 39, .98);
+    border-color: rgba(145, 125, 255, .25);
+    backdrop-filter: blur(18px);
+  }
+
+  .socials {
+    gap: 8px;
+  }
+
+  .social-btn {
+    min-height: 56px;
+  }
+
+  .social-icon {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    font-size: 14px;
+  }
+
+  .section {
+    padding-top: 60px;
+    padding-bottom: 60px;
+  }
+}
+
+/* УВАЖЕНИЕ К НАСТРОЙКАМ АНИМАЦИИ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
