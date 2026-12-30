@@ -1654,3 +1654,53 @@ a:focus-visible {
     gap: 10px;
   }
 }
+/* =====================================
+   МАЙКСТ — 3D HERO
+===================================== */
+
+#hero3D {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+}
+
+#hero3DCanvas {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  display: block;
+  z-index: 3;
+  pointer-events: none;
+  outline: none;
+}
+
+#hero3D .hero-glow {
+  z-index: 1;
+  opacity: .8;
+}
+
+#hero3D .hero-cube {
+  position: relative;
+  z-index: 2;
+}
+
+/* Скрываем старую букву, когда 3D загрузилось */
+#hero3D.hero-3d-ready .hero-cube {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (max-width: 700px) {
+  #hero3DCanvas {
+    inset: -5%;
+    width: 110%;
+    height: 110%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hero3DCanvas {
+    animation: none !important;
+  }
+}
