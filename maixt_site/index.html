@@ -31,37 +31,41 @@
 <main id="home">
 
   <!-- ГЛАВНЫЙ ЭКРАН -->
-  <section class="hero">
+  
+<section class="hero tower-home" id="home">
 
-    <div class="hero-copy">
+  <canvas id="towerCanvas"></canvas>
 
-      <div class="eyebrow">
-        <span class="dot"></span>
-        ОФИЦИАЛЬНЫЙ САЙТ КАНАЛА
-      </div>
+  <div class="tower-intro" id="towerIntro">
+    <div class="tower-caption">WELCOME TO THE WORLD OF</div>
 
-      <h1>
-        ПРИВЕТ,<br>
-        <em>ЭТО МАЙКСТ!</em>
-      </h1>
+    <div class="tower-letter">М</div>
 
-      <p>
-        Игры, скечи, странные видосы и просто фановый канал.
-        Добро пожаловать!
-      </p>
+    <div class="tower-title">МАЙКСТ</div>
+    <div class="tower-subtitle">ТВОЯ ВСЕЛЕННАЯ ИГР И РАЗВЛЕЧЕНИЙ</div>
 
-      <div class="hero-actions">
-        <a class="primary-btn"
-           href="https://www.youtube.com/@ДаЭтоМайкст"
-           target="_blank"
-           rel="noopener noreferrer">
-          Смотреть YouTube ↗
-        </a>
+    <div class="tower-menu">
+      <button data-floor="videos">ВИДЕО <span>↗</span></button>
+      <button data-floor="gallery">ГАЛЕРЕЯ <span>↗</span></button>
+      <button data-floor="studio">STUDIO <span>↗</span></button>
+      <button data-floor="news">НОВОСТИ <span>↗</span></button>
+    </div>
 
-        <a class="secondary-btn" href="#gallery">
-          Смотреть новое
-        </a>
-      </div>
+    <div class="tower-hint">
+      ↓ ВЫБЕРИ ЭТАЖ И ОТПРАВЛЯЙСЯ В ПУТЕШЕСТВИЕ ↓
+    </div>
+  </div>
+
+  <div class="tower-loading" id="towerLoading">
+    <span>ПЕРЕМЕЩЕНИЕ</span>
+    <strong>МАЙКСТ TOWER</strong>
+  </div>
+
+  <button class="tower-back" id="towerBack">
+    ← НА ГЛАВНУЮ
+  </button>
+
+</section>
 
       <!-- СОЦИАЛЬНЫЕ СЕТИ -->
       <div class="socials">
