@@ -4,11 +4,11 @@ const cards = window.MAIXT_CONTENT || [];
 const gallery = document.getElementById('galleryGrid');
 const videos = document.getElementById('videoGrid');
 const videoStatus = document.getElementById('videoStatus');
+
 const lightbox = document.getElementById('lightbox');
 const lightboxImage = document.getElementById('lightboxImage');
 const lightboxTitle = document.getElementById('lightboxTitle');
 
-// Запрос с ограничением времени ожидания
 async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -23,7 +23,6 @@ async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   }
 }
 
-// Защита текста от HTML-вставок
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>"']/g, ch => ({
     '&': '&amp;',
@@ -34,19 +33,78 @@ function escapeHTML(value = '') {
   })[ch]);
 }
 
-// Создание карточки
+function safeUrl(value, fallback = '#') {
+  try {
+    const url = new URL(String(value || ''), location.origin);
+    return ['http:', 'https:'].includes(url.protocol)
+      ? url.href
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+// Проверка: обычный ролик или нет
+function isExcludedVideo(item) {
+  const type = String(
+    item.type ||
+    item.videoType ||
+    item.kind ||
+    ''
+  ).toLowerCase();
+
+  const url = String(
+    item.video ||
+    item.url ||
+    item.link ||
+    ''
+  ).toLowerCase();
+
+  const liveStatus = String(
+    item.liveBroadcastContent ||
+    item.live_broadcast_content ||
+    ''
+  ).toLowerCase();
+
+  const isShort =
+    item.isShort === true ||
+    item.is_short === true ||
+    item.short === true ||
+    type.includes('short') ||
+    url.includes('/shorts/');
+
+  const isLive =
+    item.isLive === true ||
+    item.isLiveStream === true ||
+    item.is_live === true ||
+    item.is_live_stream === true ||
+    item.live === true ||
+    type.includes('live') ||
+    type.includes('stream') ||
+    liveStatus === 'live' ||
+    liveStatus === 'upcoming' ||
+    item.isArchivedLive === true;
+
+  return isShort || isLive;
+}
+
 function cardMarkup(item, index, isVideo = false) {
   const title = escapeHTML(item.title || 'Новое видео');
-  const image = escapeHTML(item.image || '');
-  const video = escapeHTML(item.video || '#');
+  const image = escapeHTML(safeUrl(item.image, ''));
+  const video = escapeHTML(safeUrl(item.video || item.url || '#'));
 
-  const img = `<img src="${image}" alt="${title}" loading="lazy">`;
+  const img = image
+    ? `<img src="${image}" alt="${title}" loading="lazy">`
+    : '';
 
   if (isVideo) {
     return `
       <article class="thumb-card video-card">
-        <a class="thumb-button" href="${video}" target="_blank"
-           rel="noopener" aria-label="Смотреть: ${title}">
+        <a class="thumb-button"
+           href="${video}"
+           target="_blank"
+           rel="noopener noreferrer"
+           aria-label="Смотреть: ${title}">
           ${img}
           <span class="play">▶</span>
         </a>
@@ -60,8 +118,10 @@ function cardMarkup(item, index, isVideo = false) {
 
   return `
     <article class="thumb-card">
-      <button class="thumb-button" type="button"
-              data-image="${image}" data-title="${title}">
+      <button class="thumb-button"
+              type="button"
+              data-image="${image}"
+              data-title="${title}">
         ${img}
       </button>
       <div class="thumb-meta">
@@ -74,18 +134,16 @@ function cardMarkup(item, index, isVideo = false) {
 
 // Галерея
 if (gallery) {
-  gallery.innerHTML = cards.map((x, i) => cardMarkup(x, i)).join('');
+  gallery.innerHTML = cards
+    .map((item, index) => cardMarkup(item, index))
+    .join('');
 }
 
-// Видео
-if (videos) {
-  videos.innerHTML = '';
-}
-
+// Загрузка обычных видео
 async function loadLatestVideos() {
   if (!videoStatus || !videos) return;
 
-  videoStatus.textContent = 'Загружаю видео...';
+  videoStatus.textContent = '✨ Загружаю свежие видео...';
 
   try {
     const response = await fetchWithTimeout(
@@ -100,18 +158,28 @@ async function loadLatestVideos() {
 
     const data = await response.json();
 
-    if (!Array.isArray(data.videos) || data.videos.length === 0) {
+    if (!Array.isArray(data.videos)) {
+      throw new Error('Некорректный ответ API');
+    }
+
+    // Убираем Shorts и трансляции
+    const regularVideos = data.videos.filter(
+      item => !isExcludedVideo(item)
+    );
+
+    if (regularVideos.length === 0) {
+      videos.innerHTML = '';
       videoStatus.textContent =
-        'Пока не удалось найти опубликованные видео. Загляни на YouTube!';
+        '🎮 Пока нет обычных роликов. Загляни немного позже!';
       return;
     }
 
-    videos.innerHTML = data.videos
-      .map((item, i) => cardMarkup(item, i, true))
+    videos.innerHTML = regularVideos
+      .map((item, index) => cardMarkup(item, index, true))
       .join('');
 
     videoStatus.textContent =
-      'Видео автоматически загружаются с YouTube · обновление примерно раз в 5 минут';
+      '💙 Здесь только обычные видео с канала МАЙКСТ!';
 
   } catch (error) {
     console.error('Ошибка загрузки видео:', error);
@@ -125,15 +193,16 @@ async function loadLatestVideos() {
 
 loadLatestVideos();
 
-// Лайтбокс
+// Лайтбокс галереи
 if (gallery && lightbox && lightboxImage && lightboxTitle) {
-  gallery.addEventListener('click', e => {
-    const b = e.target.closest('[data-image]');
-    if (!b) return;
+  gallery.addEventListener('click', event => {
+    const button = event.target.closest('[data-image]');
 
-    lightboxImage.src = b.dataset.image;
-    lightboxImage.alt = b.dataset.title;
-    lightboxTitle.textContent = b.dataset.title;
+    if (!button || !button.dataset.image) return;
+
+    lightboxImage.src = button.dataset.image;
+    lightboxImage.alt = button.dataset.title || '';
+    lightboxTitle.textContent = button.dataset.title || '';
 
     lightbox.classList.add('open');
     lightbox.setAttribute('aria-hidden', 'false');
@@ -150,22 +219,27 @@ function closeLightbox() {
 document.getElementById('lightboxClose')
   ?.addEventListener('click', closeLightbox);
 
-lightbox?.addEventListener('click', e => {
-  if (e.target === lightbox) closeLightbox();
+lightbox?.addEventListener('click', event => {
+  if (event.target === lightbox) closeLightbox();
 });
 
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeLightbox();
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeLightbox();
 });
 
 // Мобильное меню
-document.getElementById('menuToggle')
-  ?.addEventListener('click', () => {
-    document.getElementById('nav')?.classList.toggle('open');
-  });
+const menuToggle = document.getElementById('menuToggle');
+const nav = document.getElementById('nav');
 
-document.querySelectorAll('#nav a').forEach(a => {
-  a.addEventListener('click', () => {
-    document.getElementById('nav')?.classList.remove('open');
+menuToggle?.addEventListener('click', () => {
+  const isOpen = nav?.classList.toggle('open') || false;
+
+  menuToggle.setAttribute('aria-expanded', String(isOpen));
+});
+
+document.querySelectorAll('#nav a').forEach(link => {
+  link.addEventListener('click', () => {
+    nav?.classList.remove('open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
   });
 });
