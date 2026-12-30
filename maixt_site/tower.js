@@ -314,7 +314,29 @@ function resize() {
 
 window.addEventListener('resize', resize);
 resize();
+document.querySelectorAll('#nav a').forEach(link => {
+  const href = link.getAttribute('href');
 
+  const floors = {
+    '#gallery': 'gallery',
+    '#videos': 'videos',
+    '#news': 'news'
+  };
+
+  if (floors[href]) {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      travel(floors[href]);
+    });
+  }
+
+  if (href === '#home') {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      returnHome();
+    });
+  }
+});
 // Анимация
 function animate(time = 0) {
   requestAnimationFrame(animate);
