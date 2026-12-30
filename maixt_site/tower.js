@@ -2,19 +2,73 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
+// ==========================================
+// MAIXT — 3D TOWER NAVIGATION
+// ==========================================
+
 const canvas = document.getElementById('towerCanvas');
 const intro = document.getElementById('towerIntro');
 const loading = document.getElementById('towerLoading');
 const back = document.getElementById('towerBack');
 
-if (!canvas) throw new Error('Tower canvas not found');
+if (!canvas) {
+  console.error('MAIXT TOWER: canvas #towerCanvas не найден');
+}
+
+// Элементы сайта
+const body = document.body;
+
+const destinations = {
+  videos: '#videos',
+  gallery: '#gallery',
+  news: '#news'
+};
+
+let tower = null;
+let moving = false;
+let progress = 0;
+let destination = null;
+let towerLoaded = false;
+
+let startPosition = new THREE.Vector3();
+let endPosition = new THREE.Vector3();
+let startTarget = new THREE.Vector3();
+let endTarget = new THREE.Vector3();
+
+// ==========================================
+// LOADING MESSAGE
+// ==========================================
+
+function setLoadingMessage(message, visible = true) {
+  if (!loading) return;
+
+  const strong = loading.querySelector('strong');
+
+  if (strong) {
+    strong.textContent = message;
+  }
+
+  loading.classList.toggle('active', visible);
+}
+
+// ==========================================
+// THREE.JS SCENE
+// ==========================================
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#10141b');
-scene.fog = new THREE.Fog('#10141b', 35, 100);
 
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-camera.position.set(0, 3, 32);
+scene.background = new THREE.Color('#080d20');
+scene.fog = new THREE.Fog('#080d20', 45, 130);
+
+const camera = new THREE.PerspectiveCamera(
+  42,
+  1,
+  0.1,
+  300
+);
+
+camera.position.set(0, 2.5, 30);
+camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -23,27 +77,52 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance'
 });
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio || 1, 1.5)
+);
+
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
+
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-// Естественное освещение
-scene.add(new THREE.HemisphereLight('#eaf3ff', '#62594d', 2));
+// ==========================================
+// LIGHTING
+// ==========================================
 
-const sunlight = new THREE.DirectionalLight('#fff0d6', 3.2);
+const ambientLight = new THREE.HemisphereLight(
+  '#eaf3ff',
+  '#62594d',
+  2
+);
+
+scene.add(ambientLight);
+
+const sunlight = new THREE.DirectionalLight(
+  '#fff0d6',
+  3.2
+);
+
 sunlight.position.set(-12, 20, 15);
 sunlight.castShadow = true;
 sunlight.shadow.mapSize.set(2048, 2048);
+
 scene.add(sunlight);
 
-const fillLight = new THREE.DirectionalLight('#a8c9ff', 1.1);
+const fillLight = new THREE.DirectionalLight(
+  '#a8c9ff',
+  1.1
+);
+
 fillLight.position.set(12, 5, -12);
 scene.add(fillLight);
 
-// Земля
+// ==========================================
+// GROUND
+// ==========================================
+
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(80, 64),
   new THREE.MeshStandardMaterial({
@@ -51,18 +130,20 @@ const ground = new THREE.Mesh(
     roughness: 1
   })
 );
+
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -12;
 ground.receiveShadow = true;
+
 scene.add(ground);
 
-// Модель башни
-let tower = null;
-let towerCenter = new THREE.Vector3();
-let towerHeight = 1.9;
-let towerRadius = 0.5;
+// ==========================================
+// LOAD PISA TOWER
+// ==========================================
 
 const loader = new GLTFLoader();
+
+setLoadingMessage('Загружаем башню...', true);
 
 loader.load(
   '/assets/pisa-tower.glb',
@@ -70,23 +151,29 @@ loader.load(
   (gltf) => {
     tower = gltf.scene;
 
+    // Находим размеры модели
     const box = new THREE.Box3().setFromObject(tower);
     const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
 
-    towerCenter = box.getCenter(new THREE.Vector3());
-    towerHeight = size.y;
-    towerRadius = Math.max(size.x, size.z) / 2;
+    if (!size.y || !Number.isFinite(size.y)) {
+      console.error('MAIXT TOWER: неправильные размеры модели');
+      tower = null;
+      setLoadingMessage('Не удалось прочитать модель', true);
+      return;
+    }
 
-    // Переносим основание модели в начало координат
-    tower.position.sub(towerCenter);
-    tower.position.y += size.y / 2;
+    // Переносим модель к центру сцены
+    tower.position.sub(center);
 
-    // Масштаб под сцену
+    // Масштабируем модель
     const scale = 12 / size.y;
     tower.scale.setScalar(scale);
 
+    // Выравниваем основание
     tower.position.y = 0;
 
+    // Настраиваем материалы и тени
     tower.traverse((object) => {
       if (!object.isMesh) return;
 
@@ -94,67 +181,126 @@ loader.load(
       object.receiveShadow = true;
 
       if (object.material) {
-        object.material.needsUpdate = true;
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+
+        materials.forEach((material) => {
+          material.needsUpdate = true;
+        });
       }
     });
 
     scene.add(tower);
 
-    // Башня должна занимать большую часть экрана
+    towerLoaded = true;
+
+    setLoadingMessage('', false);
+
     camera.position.set(0, 2.5, 30);
     camera.lookAt(0, 0, 0);
 
-    console.log('Пизанская башня загружена', {
+    console.log('MAIXT TOWER: башня загружена', {
       height: size.y,
       width: size.x,
       depth: size.z
     });
   },
 
-  (progress) => {
-    if (progress.total) {
-      console.log(
-        'Загрузка башни:',
-        Math.round(progress.loaded / progress.total * 100) + '%'
+  (event) => {
+    if (event.total > 0) {
+      const percent = Math.round(
+        (event.loaded / event.total) * 100
       );
+
+      setLoadingMessage(`Загружаем башню... ${percent}%`);
     }
   },
 
   (error) => {
-    console.error('Ошибка загрузки pisa-tower.glb:', error);
-    if (loading) {
-      loading.classList.add('active');
-      loading.querySelector('strong').textContent =
-        'Не удалось загрузить башню';
-    }
+    console.error(
+      'MAIXT TOWER: ошибка загрузки pisa-tower.glb',
+      error
+    );
+
+    tower = null;
+    towerLoaded = false;
+
+    setLoadingMessage('Башня не загрузилась. Разделы всё равно доступны.', true);
   }
 );
 
-// Плавность анимации
+// ==========================================
+// ANIMATION HELPERS
+// ==========================================
+
 function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 
-let moving = false;
-let progress = 0;
-let startPosition = new THREE.Vector3();
-let endPosition = new THREE.Vector3();
-let startTarget = new THREE.Vector3();
-let endTarget = new THREE.Vector3();
-let destination = null;
+// ==========================================
+// OPEN SECTION
+// ==========================================
 
-const destinations = {
-  videos: '#videos',
-  gallery: '#gallery',
-  news: '#news',
-  studio: '/studio.html'
-};
+function openSection(name) {
+  const selector = destinations[name];
+
+  if (!selector) return;
+
+  const section = document.querySelector(selector);
+
+  if (!section) {
+    console.error(
+      `MAIXT TOWER: раздел ${selector} не найден`
+    );
+    return;
+  }
+
+  // Убираем предыдущий активный раздел
+  document.querySelectorAll('.tower-active').forEach((element) => {
+    element.classList.remove('tower-active');
+  });
+
+  // Открываем нужный раздел
+  section.classList.add('tower-active');
+
+  // Обновляем состояние сайта
+  body.dataset.floor = name;
+
+  body.classList.add('tower-section-open');
+  body.classList.remove('tower-transitioning');
+
+  // Скрываем 3D-сцену
+  canvas.style.opacity = '0';
+  canvas.style.pointerEvents = 'none';
+
+  intro?.classList.add('leaving');
+
+  back?.classList.add('visible');
+
+  setLoadingMessage('', false);
+}
+
+// ==========================================
+// START TRAVEL
+// ==========================================
 
 function travel(name) {
-  if (moving || !tower) return;
+  if (moving) return;
 
-  destination = destinations[name];
-  if (!destination) return;
+  if (!destinations[name]) return;
+
+  destination = name;
+
+  // Если модель не загрузилась — открываем раздел напрямую
+  if (!towerLoaded || !tower) {
+    console.warn(
+      'MAIXT TOWER: модель не загружена, открываем раздел без анимации'
+    );
+
+    openSection(name);
+    return;
+  }
 
   moving = true;
   progress = 0;
@@ -162,7 +308,7 @@ function travel(name) {
   startPosition.copy(camera.position);
   startTarget.set(0, 0, 0);
 
-  // Кинематографическое приближение
+  // Траектория камеры
   const direction = new THREE.Vector3(
     Math.sin(0.7),
     0.15,
@@ -175,68 +321,84 @@ function travel(name) {
   endTarget.set(0, 0, 0);
 
   intro?.classList.add('leaving');
-  loading?.classList.add('active');
-  document.body.classList.add('tower-transitioning');
+
+  setLoadingMessage('Переходим на следующий этаж...', true);
+
+  body.classList.add('tower-transitioning');
 
   back?.classList.add('visible');
 }
 
-document.querySelectorAll('[data-floor]').forEach(button => {
-  button.addEventListener('click', () => {
-    travel(button.dataset.floor);
+// ==========================================
+// BUTTONS
+// ==========================================
+
+document.querySelectorAll('.tower-menu [data-floor]').forEach((button) => {
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+
+    const floor = button.dataset.floor;
+
+    travel(floor);
   });
 });
 
-// Завершение путешествия
+// ==========================================
+// FINISH TRAVEL
+// ==========================================
+
 function finishTravel() {
   moving = false;
 
-  loading?.classList.remove('active');
-
-  if (destination === '/studio.html') {
-    window.location.href = destination;
-    return;
+  if (destination) {
+    openSection(destination);
   }
 
-  const section = document.querySelector(destination);
-
-  if (section) {
-    document.querySelectorAll('.tower-active')
-      .forEach(el => el.classList.remove('tower-active'));
-
-    section.classList.add('tower-active');
-    document.body.classList.add('tower-section-open');
-  }
-
-  document.body.classList.remove('tower-transitioning');
-  canvas.style.opacity = '0';
-  canvas.style.pointerEvents = 'none';
+  destination = null;
 }
 
-back?.addEventListener('click', () => {
-  document.body.classList.remove(
+// ==========================================
+// RETURN HOME
+// ==========================================
+
+function returnHome() {
+  moving = false;
+  progress = 0;
+  destination = null;
+
+  body.classList.remove(
     'tower-section-open',
     'tower-transitioning'
   );
 
-  document.querySelectorAll('.tower-active')
-    .forEach(el => el.classList.remove('tower-active'));
+  body.dataset.floor = 'home';
 
+  // Скрываем все открытые разделы
+  document.querySelectorAll('.tower-active').forEach((element) => {
+    element.classList.remove('tower-active');
+  });
+
+  // Возвращаем башню
   canvas.style.opacity = '1';
   canvas.style.pointerEvents = 'auto';
 
   intro?.classList.remove('leaving');
-  loading?.classList.remove('active');
-  back.classList.remove('visible');
 
+  setLoadingMessage('', false);
+
+  back?.classList.remove('visible');
+
+  // Возвращаем камеру
   camera.position.set(0, 2.5, 30);
   camera.lookAt(0, 0, 0);
+}
 
-  moving = false;
-  destination = null;
-});
+back?.addEventListener('click', returnHome);
 
-// Анимация
+// ==========================================
+// ANIMATION LOOP
+// ==========================================
+
 const clock = new THREE.Clock();
 
 function animate() {
@@ -245,12 +407,17 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.04);
   const elapsed = clock.elapsedTime;
 
+  // Лёгкое движение башни
   if (tower && !moving) {
     tower.rotation.y = Math.sin(elapsed * 0.12) * 0.045;
   }
 
+  // Перемещение камеры
   if (moving) {
-    progress = Math.min(progress + delta / 3.5, 1);
+    progress = Math.min(
+      progress + delta / 3.5,
+      1
+    );
 
     const t = smooth(progress);
 
@@ -266,8 +433,9 @@ function animate() {
       t
     );
 
-    // Камера немного облетает башню
+    // Небольшой облет башни
     const orbit = Math.sin(t * Math.PI) * 1.1;
+
     camera.position.x += orbit;
 
     camera.lookAt(target);
@@ -279,6 +447,10 @@ function animate() {
 
   renderer.render(scene, camera);
 }
+
+// ==========================================
+// RESPONSIVE
+// ==========================================
 
 function resize() {
   const width = canvas.clientWidth;
@@ -296,3 +468,5 @@ window.addEventListener('resize', resize);
 
 resize();
 animate();
+
+console.log('MAIXT TOWER: система навигации запущена');
