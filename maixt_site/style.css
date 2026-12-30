@@ -1612,3 +1612,45 @@ a:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+/* Компактные карточки видео */
+#videoGrid {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+  max-width: 900px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#videoGrid .thumb-card {
+  border-radius: 12px;
+}
+
+#videoGrid .thumb-button {
+  border-radius: 10px;
+}
+
+#videoGrid .thumb-meta {
+  padding: 9px;
+}
+
+#videoGrid .thumb-meta h3 {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+#videoGrid .thumb-meta span {
+  font-size: 9px;
+}
+
+#videoGrid .play {
+  width: 34px;
+  height: 34px;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  #videoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
