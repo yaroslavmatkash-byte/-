@@ -95,6 +95,9 @@
     .photo-info p { color: #9eb0ca; font-size: 13px; overflow-wrap: anywhere; }
     .photo-info button { margin: 0; }
 
+    .gram-pick { display:flex; align-items:center; gap:8px; padding:8px; color:#dce7ff; font-size:12px; }
+    .gram-pick input { width:auto; margin:0; }
+    .gram-post-admin { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
     @media(max-width:600px) {
       body { padding: 12px; }
       .panel { padding: 15px; }
@@ -150,6 +153,19 @@
 
       <h3>Загруженные фотографии</h3>
       <div id="photoItems" class="photo-grid"></div>
+    </section>
+
+    <section class="panel" id="gramPostsPanel">
+      <h2>Публикации МАЙКСТОГРАМА</h2>
+      <p class="muted">Создавай посты с текстом и фотографиями. Сначала загрузи фотографии в раздел выше, затем выбери их для публикации.</p>
+      <label for="gramPostCaption">Текст публикации</label>
+      <textarea id="gramPostCaption" maxlength="2000" placeholder="Что нового, Майкст? Расскажи подписчикам..."></textarea>
+      <label>Фотографии для публикации (можно выбрать несколько)</label>
+      <div id="gramPhotoPicker" class="photo-grid"></div>
+      <button class="green" id="createGramPostButton">Опубликовать пост</button>
+      <div id="gramPostMessage" class="message"></div>
+      <h3>Опубликованные посты</h3>
+      <div id="gramPostItems"></div>
     </section>
 
     <section id="editor" class="panel hidden">
@@ -232,6 +248,7 @@ function showAdmin() {
   $("adminPanel").classList.remove("hidden");
   loadItems();
   loadPhotos();
+  loadGramPosts();
 }
 
 async function checkLogin() {
@@ -477,6 +494,70 @@ async function deletePhoto(photo) {
   }
 }
 
+/* ПУБЛИКАЦИИ МАЙКСТОГРАМА */
+async function loadGramPosts() {
+  const picker = $("gramPhotoPicker");
+  const list = $("gramPostItems");
+  picker.replaceChildren();
+  list.replaceChildren();
+  try {
+    const [photoData, postData] = await Promise.all([
+      api("/api/admin/gram/photos"),
+      api("/api/admin/gram/posts")
+    ]);
+    const photos = photoData.photos || [];
+    if (!photos.length) {
+      picker.textContent = "Сначала загрузи хотя бы одну фотографию выше.";
+    } else {
+      for (const photo of photos) {
+        const card = document.createElement("label");
+        card.className = "photo-card";
+        const img = document.createElement("img"); img.src = photo.src; img.alt = photo.title || "Фото";
+        const info = document.createElement("div"); info.className = "photo-info";
+        const title = document.createElement("strong"); title.textContent = photo.title || "Фотография";
+        const pick = document.createElement("span"); pick.className = "gram-pick";
+        const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.value = photo.id;
+        pick.append(checkbox, document.createTextNode("Добавить в пост"));
+        info.append(title, pick); card.append(img, info); picker.append(card);
+      }
+    }
+    const posts = postData.posts || [];
+    if (!posts.length) { list.textContent = "Пока нет опубликованных постов."; return; }
+    for (const post of posts) {
+      const item = document.createElement("div"); item.className = "item gram-post-admin";
+      const text = document.createElement("div");
+      const title = document.createElement("h3"); title.textContent = (post.caption || "Публикация с фотографиями").slice(0,100);
+      const date = document.createElement("p"); date.className = "muted"; date.textContent = new Date(post.createdAt).toLocaleString("ru-RU");
+      text.append(title,date);
+      const remove = document.createElement("button"); remove.className = "danger"; remove.textContent = "Удалить пост";
+      remove.onclick = async () => {
+        if (!confirm("Удалить эту публикацию? Фотографии в галерее останутся.")) return;
+        try { await api("/api/admin/gram/posts/" + encodeURIComponent(post.id), {method:"DELETE"}); showMessage("gramPostMessage","Публикация удалена."); await loadGramPosts(); }
+        catch(error) { showMessage("gramPostMessage",error.message); }
+      };
+      item.append(text,remove); list.append(item);
+    }
+  } catch (error) {
+    showMessage("gramPostMessage", "Не удалось загрузить публикации: " + error.message);
+  }
+}
+
+async function createGramPost() {
+  const caption = $("gramPostCaption").value.trim();
+  const photoIds = [...document.querySelectorAll("#gramPhotoPicker input:checked")].map(input => input.value);
+  const button = $("createGramPostButton");
+  if (!caption && !photoIds.length) { showMessage("gramPostMessage", "Добавь текст или выбери фотографии."); return; }
+  button.disabled = true; button.textContent = "Публикую...";
+  try {
+    await api("/api/admin/gram/posts", {method:"POST", body:JSON.stringify({caption,photoIds})});
+    $("gramPostCaption").value = "";
+    document.querySelectorAll("#gramPhotoPicker input:checked").forEach(input => input.checked = false);
+    showMessage("gramPostMessage", "Публикация появилась в Майкстограме!");
+    await loadGramPosts();
+  } catch(error) { showMessage("gramPostMessage", error.message); }
+  finally { button.disabled = false; button.textContent = "Опубликовать пост"; }
+}
+
 /* РЕДАКТОР МНЕНИЙ */
 
 function openEditor(item = null) {
@@ -599,6 +680,7 @@ $("publishButton").addEventListener("click", async () => {
 });
 $("cancelButton").addEventListener("click", () => $("editor").classList.add("hidden"));
 $("uploadPhotoButton").addEventListener("click", uploadPhoto);
+$("createGramPostButton").addEventListener("click", createGramPost);
 
 checkLogin();
 </script>

@@ -1,239 +1,46 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#07152f">
-  <title>Майкстограм — МАЙКСТ</title>
+  <meta name="theme-color" content="#090d22">
+  <meta name="description" content="МАЙКСТОГРАМ — публикации, фотографии и моменты Майкста.">
+  <title>МАЙКСТОГРАМ — МАЙКСТ</title>
   <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
-
   <style>
-    body {
-      background: #07101f;
-      color: white;
-      margin: 0;
-      font-family: Manrope, sans-serif;
-    }
-
-    .gram-header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #09172b;
-      border-bottom: 1px solid #203653;
-      padding: 15px 5%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 15px;
-    }
-
-    .gram-logo {
-      font-family: "Russo One", sans-serif;
-      font-size: 25px;
-      color: #62b5ff;
-      text-decoration: none;
-    }
-
-    .gram-logo span { color: white; }
-
-    .gram-back {
-      color: white;
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 13px;
-    }
-
-    .gram-container {
-      max-width: 1050px;
-      margin: 35px auto;
-      padding: 0 18px;
-    }
-
-    .gram-profile {
-      display: flex;
-      align-items: center;
-      gap: 25px;
-      padding: 25px;
-      background: #101e34;
-      border: 1px solid #263d5e;
-      border-radius: 18px;
-      margin-bottom: 30px;
-    }
-
-    .gram-avatar {
-      width: 105px;
-      height: 105px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 3px solid #3699ff;
-    }
-
-    .gram-profile h1 {
-      font-family: "Russo One", sans-serif;
-      margin: 0 0 8px;
-      font-size: 27px;
-    }
-
-    .gram-profile p {
-      color: #a9bdd7;
-      margin: 0;
-    }
-
-    .gram-section-title {
-      font-family: "Russo One", sans-serif;
-      font-size: 23px;
-      margin: 25px 0 18px;
-    }
-
-    .gram-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-
-    .gram-post {
-      overflow: hidden;
-      background: #101e34;
-      border: 1px solid #263d5e;
-      border-radius: 15px;
-    }
-
-    .gram-photo {
-      display: block;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      object-fit: cover;
-      cursor: pointer;
-      background: #091323;
-    }
-
-    .gram-post-info {
-      padding: 14px;
-    }
-
-    .gram-post-info h3 {
-      font-size: 15px;
-      margin: 0 0 7px;
-    }
-
-    .gram-post-info p {
-      color: #a9bdd7;
-      font-size: 13px;
-      margin: 0;
-    }
-
-    .gram-actions {
-      display: flex;
-      gap: 10px;
-      margin-top: 13px;
-    }
-
-    .gram-actions button {
-      background: #1b304d;
-      border: 1px solid #355274;
-      color: white;
-      padding: 9px 13px;
-      border-radius: 9px;
-      cursor: pointer;
-      font-weight: 800;
-    }
-
-    .gram-actions button:hover {
-      background: #285184;
-    }
-
-    .gram-empty {
-      color: #a9bdd7;
-      text-align: center;
-      padding: 35px;
-      grid-column: 1 / -1;
-    }
-
-    .gram-lightbox {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: #000e;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .gram-lightbox.open { display: flex; }
-
-    .gram-lightbox img {
-      max-width: 90%;
-      max-height: 85vh;
-      object-fit: contain;
-      border-radius: 12px;
-    }
-
-    .gram-close {
-      position: absolute;
-      top: 20px;
-      right: 25px;
-      font-size: 35px;
-      background: none;
-      border: 0;
-      color: white;
-      cursor: pointer;
-    }
-
-    @media(max-width:650px) {
-      .gram-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-      .gram-profile { padding: 16px; gap: 15px; }
-      .gram-avatar { width: 75px; height: 75px; }
-      .gram-profile h1 { font-size: 21px; }
-      .gram-post-info { padding: 10px; }
-    }
-
-    @media(max-width:380px) {
-      .gram-grid { grid-template-columns: 1fr; }
-    }
+    :root{--gram-bg:#090d22;--gram-panel:#111a38;--gram-line:#28365f;--gram-muted:#aab7d5;--gram-blue:#4c9cff;--gram-purple:#a16bff}
+    *{box-sizing:border-box} body{margin:0;background:radial-gradient(ellipse at 10% 0%,#26306a55,transparent 38%),radial-gradient(ellipse at 90% 15%,#702d9950,transparent 32%),var(--gram-bg);color:#fff;font-family:Manrope,sans-serif;min-height:100vh}
+    .gram-header{position:sticky;top:0;z-index:30;background:#090d22eF;backdrop-filter:blur(18px);border-bottom:1px solid #ffffff13;padding:13px max(18px,calc((100vw - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .gram-logo{font:25px 'Russo One',sans-serif;letter-spacing:.2px;text-decoration:none;color:#fff}.gram-logo span{background:linear-gradient(100deg,#59b7ff,#a77aff);background-clip:text;color:transparent}.gram-back{color:#c4cce2;text-decoration:none;font-size:12px;font-weight:800}.gram-back:hover{color:#fff}
+    .gram-shell{max-width:1120px;margin:32px auto 100px;padding:0 18px;display:grid;grid-template-columns:minmax(0,680px) 280px;gap:28px;align-items:start}
+    .gram-main{min-width:0}.gram-profile{display:flex;align-items:center;gap:18px;padding:22px;background:linear-gradient(135deg,#18254b,#17152f);border:1px solid var(--gram-line);border-radius:20px;margin-bottom:22px;box-shadow:0 18px 55px #0002}.gram-avatar{width:82px;height:82px;object-fit:cover;border-radius:50%;border:3px solid transparent;background:linear-gradient(#111a38,#111a38) padding-box,linear-gradient(135deg,#4c9cff,#a16bff) border-box}.gram-profile h1{font:25px 'Russo One';margin:0 0 6px}.gram-profile p{margin:0;color:var(--gram-muted);font-size:13px;line-height:1.55}.gram-statline{display:flex;gap:16px;margin-top:10px;color:#dce5ff;font-size:11px;font-weight:800}
+    .gram-tabs{display:flex;gap:8px;margin:0 0 18px}.gram-tab{border:1px solid var(--gram-line);background:#121b39;color:#b9c5e1;border-radius:999px;padding:10px 17px;font:800 12px Manrope;cursor:pointer;transition:.2s}.gram-tab.active,.gram-tab:hover{background:linear-gradient(100deg,#287fe8,#8154db);border-color:transparent;color:#fff}
+    .gram-feed{display:grid;gap:22px}.gram-post{overflow:hidden;background:linear-gradient(145deg,#141e3d,#10172f);border:1px solid #34436b;border-radius:19px;box-shadow:0 15px 40px #0002;animation:gramIn .35s ease both}.gram-post-head{display:flex;align-items:center;gap:11px;padding:15px 17px}.gram-mini-avatar{width:39px;height:39px;border-radius:50%;object-fit:cover;border:2px solid #6f8cff}.gram-author{font-size:13px;font-weight:800}.gram-date{font-size:10px;color:#94a4c9;margin-top:3px}.gram-post-caption{padding:0 17px 15px;font-size:14px;line-height:1.7;color:#e3e9fa;white-space:pre-wrap;overflow-wrap:anywhere}.gram-media{position:relative;background:#080d1d;overflow:hidden}.gram-media img{width:100%;max-height:680px;aspect-ratio:4/3;object-fit:contain;display:block;cursor:zoom-in}.gram-media-nav{position:absolute;inset:50% 12px auto;transform:translateY(-50%);display:flex;justify-content:space-between;pointer-events:none}.gram-media-nav button{pointer-events:auto;border:0;border-radius:50%;width:36px;height:36px;background:#080d22c9;color:white;font-size:21px;cursor:pointer}.gram-dots{display:flex;justify-content:center;gap:5px;padding:10px 0 0}.gram-dot{width:6px;height:6px;border-radius:50%;background:#53617f}.gram-dot.active{background:#75aaff;width:17px;border-radius:9px}.gram-actions{display:flex;align-items:center;gap:14px;padding:13px 17px 4px}.gram-action{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#dce5ff;font:800 13px Manrope;cursor:pointer;padding:5px 0}.gram-action:hover{color:#83baff}.gram-action.liked{color:#ff6b9b}.gram-comments{padding:12px 17px 17px;border-top:1px solid #ffffff10;margin-top:10px}.gram-comments-toggle{border:0;background:none;color:#9eb0d5;padding:0;font:700 12px Manrope;cursor:pointer}.gram-comment-list{display:grid;gap:9px;margin:12px 0}.gram-comment{font-size:12px;line-height:1.55;color:#dce5fa;overflow-wrap:anywhere}.gram-comment strong{color:#9fc6ff;margin-right:6px}.gram-comment-form{display:grid;grid-template-columns:125px minmax(0,1fr) auto;gap:7px;margin-top:12px}.gram-comment-form input{min-width:0;border:1px solid #34436b;border-radius:9px;background:#0b1229;color:#fff;padding:10px;font:12px Manrope;outline:none}.gram-comment-form input:focus{border-color:#6b9dff}.gram-comment-form button{border:0;border-radius:9px;padding:0 13px;background:linear-gradient(100deg,#287fe8,#8154db);color:#fff;font-weight:800;cursor:pointer}.gram-side{position:sticky;top:85px;display:grid;gap:14px}.gram-side-card{padding:17px;border:1px solid var(--gram-line);border-radius:17px;background:#111a38b8}.gram-side-card h3{font:16px 'Russo One';margin:0 0 9px}.gram-side-card p{color:var(--gram-muted);font-size:12px;line-height:1.7;margin:0}.gram-story{display:flex;align-items:center;gap:11px}.gram-story-ring{width:54px;height:54px;border-radius:50%;padding:3px;background:linear-gradient(135deg,#4c9cff,#a16bff)}.gram-story-ring img{width:100%;height:100%;object-fit:cover;border-radius:50%;border:2px solid #111a38}.gram-story small{display:block;color:#9eacd0;font-size:10px;margin-top:4px}.gram-empty{padding:38px 20px;text-align:center;border:1px dashed #46547c;border-radius:18px;color:var(--gram-muted);line-height:1.7}.gram-empty strong{display:block;color:white;font:18px 'Russo One';margin-bottom:8px}.gram-loading{color:var(--gram-muted);text-align:center;padding:35px}.gram-toast{min-height:18px;color:#ffbd75;font-size:11px;margin-top:8px}.gram-lightbox{display:none;position:fixed;inset:0;z-index:100;background:#02040def;align-items:center;justify-content:center;padding:25px}.gram-lightbox.open{display:flex}.gram-lightbox img{max-width:95vw;max-height:90vh;object-fit:contain}.gram-close{position:absolute;top:15px;right:20px;border:0;background:#ffffff18;color:#fff;border-radius:50%;width:42px;height:42px;font-size:27px;cursor:pointer}
+    @keyframes gramIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @media(max-width:850px){.gram-shell{grid-template-columns:minmax(0,680px);justify-content:center}.gram-side{display:none}}
+    @media(max-width:560px){.gram-header{padding:12px 15px}.gram-logo{font-size:20px}.gram-shell{margin:16px auto 90px;padding:0 10px}.gram-profile{padding:15px;gap:13px;border-radius:16px}.gram-avatar{width:66px;height:66px}.gram-profile h1{font-size:21px}.gram-profile p{font-size:11px}.gram-statline{font-size:10px}.gram-post{border-radius:15px}.gram-post-head{padding:12px 13px}.gram-post-caption{padding:0 13px 12px;font-size:13px}.gram-media img{aspect-ratio:1/1;max-height:560px}.gram-actions{padding:11px 13px 3px}.gram-comments{padding:11px 13px 14px}.gram-comment-form{grid-template-columns:1fr 1.4fr}.gram-comment-form button{grid-column:1/-1;padding:10px}.gram-tabs{overflow:auto}.gram-tab{white-space:nowrap}}
   </style>
 </head>
-
 <body>
-
-<header class="gram-header">
-  <a href="photos.html" class="gram-logo">
-    МАЙКСТ<span>ОГРАМ</span>
-  </a>
-  <a href="index.html" class="gram-back">← НА САЙТ</a>
-</header>
-
-<main class="gram-container">
-
-  <section class="gram-profile">
-    <img class="gram-avatar"
-         src="assets/аватарка кринж.png"
-         alt="МАЙКСТ">
-
-    <div>
-      <h1>МАЙКСТ</h1>
-      <p>Официальный Майкстограм</p>
-      <p>Фотографии, моменты и жизнь канала.</p>
-    </div>
+<header class="gram-header"><a href="photos.html" class="gram-logo">МАЙКСТ<span>ОГРАМ</span></a><a href="index.html" class="gram-back">← НА САЙТ</a></header>
+<main class="gram-shell">
+  <section class="gram-main">
+    <section class="gram-profile">
+      <img class="gram-avatar" src="assets/аватарка кринж.png" alt="МАЙКСТ">
+      <div><h1>МАЙКСТ</h1><p>Официальный Майкстограм</p><p>Игры, закулисье, фотографии и всякие моменты.</p><div class="gram-statline"><span id="postCount">0 публикаций</span><span>✦ Только МАЙКСТ</span></div></div>
+    </section>
+    <nav class="gram-tabs" aria-label="Разделы Майкстограма"><button class="gram-tab active" data-tab="posts">Публикации</button><button class="gram-tab" data-tab="circles" disabled title="Кружки появятся в следующем обновлении">Кружки · скоро</button></nav>
+    <div id="gramFeed" class="gram-feed"><div class="gram-loading">Загружаем Майкстограм...</div></div>
+    <div id="gramToast" class="gram-toast" role="status"></div>
   </section>
-
-  <h2 class="gram-section-title">ФОТОГРАФИИ</h2>
-
-  <div class="gram-grid" id="photoGrid">
-    <div class="gram-empty">Загружаем фотографии...</div>
-  </div>
-
+  <aside class="gram-side">
+    <section class="gram-side-card gram-story"><div class="gram-story-ring"><img src="assets/аватарка кринж.png" alt=""></div><div><strong>Кружки Майкста</strong><small>Совсем скоро появятся здесь</small></div></section>
+    <section class="gram-side-card"><h3>О МАЙКСТОГРАМЕ</h3><p>Личная лента Майкста. Здесь появляются новые фотографии, заметки и моменты из жизни канала. Реагируй и оставляй комментарии!</p></section>
+    <section class="gram-side-card"><h3>💙 ПОДДЕРЖКА</h3><p>Не забывай заглядывать на YouTube-канал «Да это Майкст» — там выходят новые игровые видео.</p></section>
+  </aside>
 </main>
-
-<div class="gram-lightbox" id="photoLightbox">
-  <button class="gram-close" id="closePhoto">×</button>
-  <img id="largePhoto" alt="">
-</div>
-
+<div class="gram-lightbox" id="gramLightbox" aria-hidden="true"><button class="gram-close" id="gramClose" aria-label="Закрыть">×</button><img id="gramLargeImage" alt=""></div>
 <script src="photos.js"></script>
-
 </body>
 </html>

@@ -1,326 +1,126 @@
-
-// ==========================================
-// МАЙКСТОГРАМ — АВТОМАТИЧЕСКАЯ ГАЛЕРЕЯ
-// ==========================================
-
-// Старые фотографии — сохраняем!
-const defaultPhotos = [
-  {
-    id: "avatar",
-    src: "assets/аватарка кринж.png",
-    title: "Аватарка канала",
-    description: "Знакомство с Майкстом."
-  },
-  {
-    id: "preview-1",
-    src: "assets/preview-1.webp",
-    title: "Превью №1",
-    description: "Один из моментов канала."
-  },
-  {
-    id: "preview-2",
-    src: "assets/preview-2.webp",
-    title: "Превью №2",
-    description: "Ещё один момент из игр."
-  },
-  {
-    id: "preview-3",
-    src: "assets/preview-3.webp",
-    title: "Превью №3",
-    description: "Из архива Майкста."
-  },
-  {
-    id: "preview-4",
-    src: "assets/preview-4.webp",
-    title: "Превью №4",
-    description: "Кадры с канала."
-  },
-  {
-    id: "preview-5",
-    src: "assets/preview-5.webp",
-    title: "Превью №5",
-    description: "Ещё немного игрового хаоса."
-  },
-  {
-    id: "preview-6",
-    src: "assets/preview-6.webp",
-    title: "Превью №6",
-    description: "Из коллекции Майкста."
-  },
-  {
-    id: "preview-7",
-    src: "assets/preview-7.webp",
-    title: "Превью №7",
-    description: "Ещё одна публикация."
-  }
-];
-
-// Все фотографии
-let photos = [...defaultPhotos];
-
-const grid = document.getElementById("photoGrid");
-const lightbox = document.getElementById("photoLightbox");
-const largePhoto = document.getElementById("largePhoto");
-
-const reactions = {};
-
-// ID посетителя
-const visitorId = (() => {
-  let id = localStorage.getItem("maixtogram_visitor");
-
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("maixtogram_visitor", id);
-  }
-
-  return id;
-})();
-
-// ==========================================
-// ЗАГРУЗКА НОВЫХ ФОТОГРАФИЙ
-// ==========================================
-
-async function loadUploadedPhotos() {
-  try {
-    const response = await fetch("/api/gram/photos");
-
-    if (!response.ok) {
-      throw new Error("Не удалось получить фотографии");
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data.photos)) {
-      throw new Error("Неверный формат ответа сервера");
-    }
-
-    // Сначала новые фотографии
-    const uploadedPhotos = data.photos
-      .filter(photo =>
-        photo &&
-        typeof photo.id === "string" &&
-        typeof photo.src === "string" &&
-        photo.id.trim() &&
-        photo.src.trim()
-      )
-      .map(photo => ({
-        id: photo.id,
-        src: photo.src,
-        title: photo.title || "Фото Майкста",
-        description: photo.description || ""
-      }));
-
-    // Убираем дубликаты и сохраняем старые фотографии
-    const existingIds = new Set(defaultPhotos.map(p => p.id));
-
-    const newPhotos = uploadedPhotos.filter(photo => {
-      if (existingIds.has(photo.id)) return false;
-
-      existingIds.add(photo.id);
-      return true;
-    });
-
-    photos = [...newPhotos, ...defaultPhotos];
-
-    console.log("Майкстограм: фотографии загружены!", photos);
-
-  } catch (error) {
-    console.error("Ошибка загрузки фотографий:", error);
-
-    // Даже при ошибке старые фотографии останутся
-    photos = [...defaultPhotos];
-  }
-
-  renderPhotos();
-}
-
-// ==========================================
-// СОЗДАНИЕ ФОТОГАЛЕРЕИ
-// ==========================================
-
-function renderPhotos() {
-  if (!grid) return;
-
-  grid.replaceChildren();
-
-  photos.forEach(photo => {
-    const article = document.createElement("article");
-    article.className = "gram-post";
-
-    const image = document.createElement("img");
-    image.className = "gram-photo";
-    image.src = photo.src;
-    image.alt = photo.title;
-    image.loading = "lazy";
-    image.dataset.photo = photo.id;
-
-    const info = document.createElement("div");
-    info.className = "gram-post-info";
-
-    const heading = document.createElement("h3");
-    heading.textContent = photo.title;
-
-    const description = document.createElement("p");
-    description.textContent = photo.description;
-
-    const actions = document.createElement("div");
-    actions.className = "gram-actions";
-
-    const likeButton = document.createElement("button");
-    likeButton.type = "button";
-    likeButton.dataset.reaction = "like";
-    likeButton.dataset.id = photo.id;
-    likeButton.innerHTML = `❤️ <span id="likes-${photo.id}">0</span>`;
-
-    const dislikeButton = document.createElement("button");
-    dislikeButton.type = "button";
-    dislikeButton.dataset.reaction = "dislike";
-    dislikeButton.dataset.id = photo.id;
-    dislikeButton.innerHTML = `👎 <span id="dislikes-${photo.id}">0</span>`;
-
-    actions.append(likeButton, dislikeButton);
-    info.append(heading, description, actions);
-    article.append(image, info);
-
-    grid.append(article);
-  });
-
-  loadReactions();
-}
-
-// ==========================================
-// ЗАГРУЗКА ЛАЙКОВ И ДИЗЛАЙКОВ
-// ==========================================
-
-async function loadReactions() {
-  await Promise.all(photos.map(async photo => {
+(() => {
+  const feed = document.getElementById('gramFeed');
+  const toast = document.getElementById('gramToast');
+  const count = document.getElementById('postCount');
+  const lightbox = document.getElementById('gramLightbox');
+  const largeImage = document.getElementById('gramLargeImage');
+  const avatar = 'assets/аватарка кринж.png';
+  const legacy = [
+    ['avatar','assets/аватарка кринж.png','Аватарка канала','Знакомство с Майкстом.'],
+    ['preview-1','assets/preview-1.webp','Превью №1','Один из моментов канала.'],
+    ['preview-2','assets/preview-2.webp','Превью №2','Ещё один момент из игр.'],
+    ['preview-3','assets/preview-3.webp','Превью №3','Из архива Майкста.'],
+    ['preview-4','assets/preview-4.webp','Превью №4','Кадры с канала.'],
+    ['preview-5','assets/preview-5.webp','Превью №5','Ещё немного игрового хаоса.'],
+    ['preview-6','assets/preview-6.webp','Превью №6','Из коллекции Майкста.'],
+    ['preview-7','assets/preview-7.webp','Превью №7','Ещё одна публикация.']
+  ];
+  const visitorId = (() => {
     try {
-      const response = await fetch(
-        `/api/gram/reactions?photoId=${encodeURIComponent(photo.id)}`
-      );
-
-      if (!response.ok) return;
-
-      const data = await response.json();
-
-      const likes = document.getElementById(`likes-${photo.id}`);
-      const dislikes = document.getElementById(`dislikes-${photo.id}`);
-
-      if (likes) likes.textContent = data.likes ?? 0;
-      if (dislikes) dislikes.textContent = data.dislikes ?? 0;
-
-      reactions[photo.id] = data;
-
-    } catch (error) {
-      console.error("Ошибка загрузки реакций:", error);
+      let id = localStorage.getItem('maixtogram_visitor');
+      if (!id) { id = crypto.randomUUID(); localStorage.setItem('maixtogram_visitor', id); }
+      return id;
+    } catch { return crypto.randomUUID(); }
+  })();
+  let posts = [];
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const dateText = value => {
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  };
+  function showToast(message) { toast.textContent = message || ''; }
+  async function getJSON(url, options) {
+    const response = await fetch(url, {cache:'no-store', ...options});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
+    return data;
+  }
+  function render() {
+    feed.replaceChildren();
+    if (!posts.length) {
+      feed.innerHTML = '<div class="gram-empty"><strong>Пока здесь тихо 👀</strong>Новые публикации Майкста скоро появятся в этой ленте.</div>';
+      count.textContent = '0 публикаций';
+      return;
     }
-  }));
-}
-
-// ==========================================
-// КЛИКИ ПО ГАЛЕРЕЕ
-// ==========================================
-
-grid?.addEventListener("click", async event => {
-
-  // Открытие фотографии
-  const image = event.target.closest(".gram-photo");
-
-  if (image) {
-    const photo = photos.find(p => p.id === image.dataset.photo);
-
-    if (!photo || !lightbox || !largePhoto) return;
-
-    largePhoto.src = photo.src;
-    largePhoto.alt = photo.title;
-
-    lightbox.classList.add("open");
-    lightbox.setAttribute("aria-hidden", "false");
-
-    return;
+    count.textContent = `${posts.length} публикаций`;
+    posts.forEach(post => feed.append(createPost(post)));
   }
-
-  // Лайки и дизлайки
-  const button = event.target.closest("button[data-reaction]");
-
-  if (!button) return;
-
-  const photoId = button.dataset.id;
-  const reaction = button.dataset.reaction;
-
-  if (!photos.some(p => p.id === photoId)) return;
-
-  button.disabled = true;
-
-  try {
-    const response = await fetch("/api/gram/reaction", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        photoId,
-        reaction,
-        visitorId
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error("Ошибка сохранения реакции");
+  function createPost(post) {
+    const article = document.createElement('article');
+    article.className = 'gram-post';
+    article.dataset.postId = post.id;
+    const head = document.createElement('div'); head.className = 'gram-post-head';
+    const avatarImg = document.createElement('img'); avatarImg.className = 'gram-mini-avatar'; avatarImg.src = avatar; avatarImg.alt = '';
+    const author = document.createElement('div'); author.innerHTML = `<div class="gram-author">МАЙКСТ <span aria-label="Официальный аккаунт">✦</span></div><div class="gram-date">${esc(dateText(post.createdAt))}</div>`;
+    head.append(avatarImg, author); article.append(head);
+    if (post.caption) { const caption = document.createElement('div'); caption.className = 'gram-post-caption'; caption.textContent = post.caption; article.append(caption); }
+    const photos = Array.isArray(post.photos) ? post.photos.filter(p => p && p.src) : [];
+    if (photos.length) {
+      const media = document.createElement('div'); media.className = 'gram-media';
+      const img = document.createElement('img'); img.src = photos[0].src; img.alt = 'Публикация Майкста'; img.loading = 'lazy';
+      img.addEventListener('click', () => openLightbox(img.src)); media.append(img);
+      if (photos.length > 1) {
+        let current = 0;
+        const nav = document.createElement('div'); nav.className = 'gram-media-nav';
+        const prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '‹'; prev.setAttribute('aria-label','Предыдущее фото');
+        const next = document.createElement('button'); next.type = 'button'; next.textContent = '›'; next.setAttribute('aria-label','Следующее фото');
+        const dots = document.createElement('div'); dots.className = 'gram-dots';
+        const dotEls = photos.map((_,i) => { const dot=document.createElement('span'); dot.className='gram-dot'+(i===0?' active':''); dots.append(dot); return dot; });
+        const update = () => { img.src=photos[current].src; dotEls.forEach((d,i)=>d.classList.toggle('active',i===current)); };
+        prev.addEventListener('click',()=>{current=(current-1+photos.length)%photos.length;update();});
+        next.addEventListener('click',()=>{current=(current+1)%photos.length;update();});
+        nav.append(prev,next); media.append(nav); article.append(media,dots);
+      } else article.append(media);
     }
-
-    const data = await response.json();
-
-    const likes = document.getElementById(`likes-${photoId}`);
-    const dislikes = document.getElementById(`dislikes-${photoId}`);
-
-    if (likes) likes.textContent = data.likes ?? 0;
-    if (dislikes) dislikes.textContent = data.dislikes ?? 0;
-
-    reactions[photoId] = data;
-
-  } catch (error) {
-    console.error(error);
-    alert("Не удалось сохранить реакцию. Попробуй позже.");
-
-  } finally {
-    button.disabled = false;
+    const actions = document.createElement('div'); actions.className='gram-actions';
+    const like = document.createElement('button'); like.type='button'; like.className='gram-action'; like.innerHTML='♡ <span>Нравится</span> <b>0</b>';
+    const commentsToggle = document.createElement('button'); commentsToggle.type='button'; commentsToggle.className='gram-action'; commentsToggle.innerHTML='▢ <span>Комментарии</span>';
+    actions.append(like,commentsToggle); article.append(actions);
+    const comments = document.createElement('section'); comments.className='gram-comments'; comments.hidden=true;
+    const commentList = document.createElement('div'); commentList.className='gram-comment-list';
+    const form = document.createElement('form'); form.className='gram-comment-form';
+    const nickname = document.createElement('input'); nickname.name='nickname'; nickname.maxLength=24; nickname.placeholder='Твоё имя'; nickname.required=true;
+    const message = document.createElement('input'); message.name='message'; message.maxLength=500; message.placeholder='Написать комментарий...'; message.required=true;
+    const send = document.createElement('button'); send.type='submit'; send.textContent='Отправить';
+    form.append(nickname,message,send); comments.append(commentList,form); article.append(comments);
+    async function loadComments() {
+      if (!post.id || !/^[a-f0-9-]{36}$/i.test(post.id)) { commentList.textContent='Комментарии появятся у новых публикаций.'; return; }
+      try {
+        const data=await getJSON(`/api/gram/post-comments?postId=${encodeURIComponent(post.id)}`);
+        commentList.replaceChildren();
+        if (!data.comments?.length) { const empty=document.createElement('div'); empty.className='gram-comment'; empty.textContent='Пока нет комментариев. Будь первым!'; commentList.append(empty); }
+        (data.comments||[]).forEach(c=>{const row=document.createElement('div');row.className='gram-comment';const strong=document.createElement('strong');strong.textContent=c.nickname;row.append(strong,document.createTextNode(c.message));commentList.append(row);});
+      } catch { commentList.textContent='Не удалось загрузить комментарии.'; }
+    }
+    commentsToggle.addEventListener('click',()=>{comments.hidden=!comments.hidden;if(!comments.hidden)loadComments();});
+    form.addEventListener('submit',async e=>{e.preventDefault();if(!post.id||!/^[a-f0-9-]{36}$/i.test(post.id)){showToast('Комментарии доступны у новых публикаций.');return;}send.disabled=true;try{await getJSON('/api/gram/post-comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postId:post.id,nickname:nickname.value,message:message.value})});message.value='';showToast('Комментарий опубликован!');await loadComments();}catch(err){showToast(err.message);}finally{send.disabled=false;}});
+    if (post.id && /^[a-f0-9-]{36}$/i.test(post.id)) {
+      getJSON(`/api/gram/post-reactions?postId=${encodeURIComponent(post.id)}&visitorId=${encodeURIComponent(visitorId)}`).then(data=>{like.querySelector('b').textContent=data.likes||0;if(data.mine)like.classList.add('liked');}).catch(()=>{});
+      like.addEventListener('click',async()=>{like.disabled=true;try{const data=await getJSON('/api/gram/post-reactions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postId:post.id,visitorId})});like.querySelector('b').textContent=data.likes||0;like.classList.toggle('liked',!!data.mine);}catch(err){showToast(err.message);}finally{like.disabled=false;}});
+    } else { like.disabled=true; like.title='Реакции будут доступны для новых публикаций'; }
+    return article;
   }
-});
-
-// ==========================================
-// ЗАКРЫТИЕ ПРОСМОТРА ФОТОГРАФИЙ
-// ==========================================
-
-function closePhoto() {
-  if (!lightbox) return;
-
-  lightbox.classList.remove("open");
-  lightbox.setAttribute("aria-hidden", "true");
-
-  if (largePhoto) {
-    largePhoto.src = "";
+  function openLightbox(src){largeImage.src=src;lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');}
+  function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');largeImage.src='';}
+  document.getElementById('gramClose').addEventListener('click',closeLightbox);
+  lightbox.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
+  async function loadFeed(){
+    try {
+      const [postData, photoData]=await Promise.all([getJSON('/api/gram/posts'),getJSON('/api/gram/photos')]);
+      posts=postData.posts||[];
+      const used=new Set(posts.flatMap(p=>p.photoIds||[]));
+      const uploadedExtras=(photoData.photos||[]).filter(p=>!used.has(p.id)).map(p=>({id:'photo-'+p.id,caption:[p.title,p.description].filter(Boolean).join('\n'),createdAt:p.createdAt,photos:[p]}));
+      const legacyExtras=legacy.filter(([id])=>!used.has(id)).map(([id,src,title,description])=>({id:'legacy-'+id,caption:`${title}\n${description}`,photos:[{src}]}));
+      posts=[...posts,...uploadedExtras,...legacyExtras];
+      posts.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      render();
+    } catch(error) {
+      console.error('Ошибка загрузки Майкстограма:',error);
+      posts=legacy.map(([id,src,title,description])=>({id,caption:`${title}\n${description}`,photos:[{src}]}));
+      render(); showToast('Не удалось подключиться к серверу. Показаны сохранённые фотографии.');
+    }
   }
-}
-
-document
-  .getElementById("closePhoto")
-  ?.addEventListener("click", closePhoto);
-
-lightbox?.addEventListener("click", event => {
-  if (event.target === lightbox) {
-    closePhoto();
-  }
-});
-
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    closePhoto();
-  }
-});
-
-// ==========================================
-// ЗАПУСК МАЙКСТОГРАМА
-// ==========================================
-
-loadUploadedPhotos();
+  loadFeed();
+})();
