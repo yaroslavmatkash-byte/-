@@ -2245,3 +2245,120 @@ body.tower-section-open .socials {
     inset: 65px 0 0;
   }
 }
+/* =====================================
+   MAIXT — FIX СИСТЕМЫ БАШНИ
+===================================== */
+
+/* Возвращаем нормальную работу страницы */
+html {
+  min-height: 100%;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+/* Главная башня */
+.tower-home {
+  position: fixed !important;
+  top: 70px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  z-index: 5;
+  background: #080b20;
+}
+
+/* 3D-сцена */
+#towerCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+}
+
+/* Главная надпись */
+.tower-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Разделы сайта */
+main > #gallery,
+main > #videos,
+main > #news {
+  position: fixed !important;
+  inset: 70px 0 0;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 55px 7vw;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 10;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(25px);
+  transition: opacity .5s ease, transform .5s ease, visibility .5s;
+  background:
+    radial-gradient(ellipse at 75% 10%, #44318a44, transparent 40%),
+    linear-gradient(145deg, #080b20, #111638);
+}
+
+/* Показываем выбранный этаж */
+body[data-floor="gallery"] > main > #gallery,
+body[data-floor="videos"] > main > #videos,
+body[data-floor="news"] > main > #news {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* Прячем башню при переходе */
+body:not([data-floor="home"]) .tower-home {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Кнопка назад */
+.tower-back {
+  position: fixed !important;
+  z-index: 150;
+  top: 90px;
+  left: 22px;
+}
+
+@media(max-width:620px) {
+  .tower-home {
+    top: 65px;
+  }
+
+  main > #gallery,
+  main > #videos,
+  main > #news {
+    inset: 65px 0 0;
+    padding: 70px 18px 25px;
+  }
+}
