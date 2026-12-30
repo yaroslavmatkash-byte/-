@@ -1705,61 +1705,79 @@ a:focus-visible {
   }
 }
 
-/* =================================
-   MAIXT TOWER — 3D NAVIGATION
-================================= */
+
+/* =========================================
+   MAIXT — ЕДИНАЯ СИСТЕМА 3D БАШНИ
+========================================= */
+
+html, body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body {
+  min-height: 100vh;
+  background: #080b20;
+}
+
+/* ГЛАВНЫЙ ЭКРАН */
 
 .tower-home {
-  position: relative;
+  position: fixed;
+  inset: 70px 0 0;
+  width: 100%;
   height: calc(100vh - 70px);
-  min-height: 650px;
+  height: calc(100dvh - 70px);
+  min-height: 0;
   padding: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
   isolation: isolate;
+  z-index: 5;
   background:
-    radial-gradient(ellipse at center,
-    #22205a 0%,
-    #101332 42%,
-    #070a20 100%);
+    radial-gradient(ellipse at center, #22205a, #101332 48%, #070a20);
+  transition: opacity .65s ease, visibility .65s ease;
 }
+
+/* 3D СЦЕНА */
 
 #towerCanvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
   z-index: 0;
 }
 
+/* ГЛАВНАЯ БУКВА */
+
 .tower-intro {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   text-align: center;
-  width: 100%;
-  padding: 30px 20px;
-  transition: opacity .6s, transform .8s;
+  padding: 25px;
+  transition: opacity .6s ease, transform .8s ease;
 }
 
 .tower-intro.leaving {
   opacity: 0;
-  transform: scale(1.7);
+  transform: scale(.75) translateY(-30px);
   pointer-events: none;
 }
 
-.tower-caption {
-  font-size: 11px;
-  letter-spacing: 6px;
-  color: #a78aff;
-  font-weight: 800;
-}
-
 .tower-letter {
-  font-family: 'Russo One', sans-serif;
-  font-size: clamp(190px, 30vw, 360px);
-  line-height: 1;
-  background: linear-gradient(140deg,#7ce3ff,#567aff 45%,#a16bff);
+  font: clamp(190px, 30vw, 360px)/1 'Russo One', sans-serif;
+  background: linear-gradient(140deg, #7ce3ff, #567aff 45%, #a16bff);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -1768,8 +1786,15 @@ a:focus-visible {
 }
 
 @keyframes towerFloat {
-  0%,100% { transform: translateY(0) rotateY(-8deg); }
-  50% { transform: translateY(-13px) rotateY(8deg); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-13px); }
+}
+
+.tower-caption {
+  font-size: 11px;
+  letter-spacing: 6px;
+  color: #a78aff;
+  font-weight: 800;
 }
 
 .tower-title {
@@ -1784,6 +1809,8 @@ a:focus-visible {
   letter-spacing: 3px;
   margin-top: 12px;
 }
+
+/* МЕНЮ */
 
 .tower-menu {
   display: flex;
@@ -1807,16 +1834,13 @@ a:focus-visible {
   transition: .3s;
 }
 
-.tower-menu button span {
-  color: #8bdfff;
-  margin-left: 12px;
-}
-
 .tower-menu button:hover {
-  background: linear-gradient(120deg,#277dff,#895aff);
+  background: linear-gradient(120deg, #277dff, #895aff);
   transform: translateY(-5px);
   box-shadow: 0 12px 35px #775aff55;
 }
+
+/* ПОДСКАЗКА */
 
 .tower-hint {
   color: #8e9ac7;
@@ -1825,40 +1849,87 @@ a:focus-visible {
   margin-top: 35px;
 }
 
-.tower-loading {
-  position: absolute;
-  z-index: 5;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%,-50%);
+/* ЗАГРУЗКА */
+
+#towerLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
   display: flex;
-  flex-direction: column;
-  text-align: center;
-  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  background: #080b20;
   opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: .35s ease;
+}
+
+#towerLoading.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* ЭТАЖИ */
+
+main > #gallery,
+main > #videos,
+main > #news {
+  position: fixed;
+  inset: 70px 0 0;
+  width: 100%;
+  height: calc(100vh - 70px);
+  height: calc(100dvh - 70px);
+  min-height: 0;
+  margin: 0;
+  padding: clamp(30px, 5vw, 75px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  z-index: 10;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(25px) scale(.98);
+
+  transition:
+    opacity .5s ease,
+    transform .6s ease,
+    visibility .5s;
+
+  background:
+    radial-gradient(ellipse at 75% 10%, #44318a44, transparent 40%),
+    linear-gradient(145deg, #080b20, #111638);
+}
+
+/* ПОКАЗ ВЫБРАННОГО ЭТАЖА */
+
+body[data-floor="gallery"] > main > #gallery,
+body[data-floor="videos"] > main > #videos,
+body[data-floor="news"] > main > #news {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+/* СКРЫТИЕ БАШНИ ПРИ ПЕРЕХОДЕ */
+
+body[data-floor]:not([data-floor="home"]) .tower-home {
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
-.tower-loading span {
-  color: #a78aff;
-  letter-spacing: 4px;
-  font-size: 10px;
-}
-
-.tower-loading strong {
-  font: 28px 'Russo One';
-  color: white;
-}
-
-.tower-loading.active {
-  opacity: 1;
-}
+/* КНОПКА НАЗАД */
 
 .tower-back {
   position: fixed;
-  z-index: 50;
-  left: 25px;
-  bottom: 25px;
+  z-index: 150;
+  top: 90px;
+  left: 22px;
   display: none;
   padding: 14px 20px;
   background: #15193ddd;
@@ -1873,18 +1944,47 @@ a:focus-visible {
   display: block;
 }
 
-@media(max-width:620px) {
+/* 3D HERO */
+
+#hero3DCanvas {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  display: block;
+  z-index: 3;
+  pointer-events: none;
+}
+
+#hero3D.hero-3d-ready .hero-cube {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* МОБИЛЬНАЯ ВЕРСИЯ */
+
+@media(max-width: 700px) {
   .tower-home {
-    min-height: 750px;
+    inset: 65px 0 0;
+    height: calc(100dvh - 65px);
+  }
+
+  main > #gallery,
+  main > #videos,
+  main > #news {
+    inset: 65px 0 0;
+    height: calc(100dvh - 65px);
+    padding: 70px 18px 25px;
   }
 
   .tower-title {
     font-size: 30px;
+    letter-spacing: 5px;
   }
 
   .tower-menu {
-    max-width: 330px;
     gap: 8px;
+    max-width: 330px;
   }
 
   .tower-menu button {
@@ -1896,7 +1996,27 @@ a:focus-visible {
     font-size: 8px;
     letter-spacing: 1px;
   }
+
+  .tower-back {
+    top: 75px;
+    left: 12px;
+  }
 }
+
+@media(prefers-reduced-motion: reduce) {
+  .tower-letter {
+    animation: none;
+  }
+
+  .tower-home,
+  .tower-intro,
+  main > #gallery,
+  main > #videos,
+  main > #news {
+    transition-duration: .01ms;
+  }
+}
+
 /* =========================================
    MAIXT — FULLSCREEN TOWER EXPERIENCE
 ========================================= */
