@@ -1,4 +1,8 @@
 
+// ==========================================
+// МАЙКСТ — ОСНОВНОЙ СКРИПТ
+// ==========================================
+
 const cards = window.MAIXT_CONTENT || [];
 
 const gallery = document.getElementById('galleryGrid');
@@ -8,6 +12,10 @@ const videoStatus = document.getElementById('videoStatus');
 const lightbox = document.getElementById('lightbox');
 const lightboxImage = document.getElementById('lightboxImage');
 const lightboxTitle = document.getElementById('lightboxTitle');
+
+// ==========================================
+// ЗАПРОСЫ
+// ==========================================
 
 async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   const controller = new AbortController();
@@ -23,6 +31,10 @@ async function fetchWithTimeout(url, options = {}, timeout = 12000) {
   }
 }
 
+// ==========================================
+// БЕЗОПАСНОСТЬ
+// ==========================================
+
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>"']/g, ch => ({
     '&': '&amp;',
@@ -36,6 +48,7 @@ function escapeHTML(value = '') {
 function safeUrl(value, fallback = '#') {
   try {
     const url = new URL(String(value || ''), location.origin);
+
     return ['http:', 'https:'].includes(url.protocol)
       ? url.href
       : fallback;
@@ -44,26 +57,22 @@ function safeUrl(value, fallback = '#') {
   }
 }
 
-// Проверка: обычный ролик или нет
+// ==========================================
+// ФИЛЬТРАЦИЯ YOUTUBE
+// ==========================================
+
 function isExcludedVideo(item) {
   const type = String(
-    item.type ||
-    item.videoType ||
-    item.kind ||
-    ''
+    item.type || item.videoType || item.kind || ''
   ).toLowerCase();
 
   const url = String(
-    item.video ||
-    item.url ||
-    item.link ||
-    ''
+    item.video || item.url || item.link || ''
   ).toLowerCase();
 
   const liveStatus = String(
     item.liveBroadcastContent ||
-    item.live_broadcast_content ||
-    ''
+    item.live_broadcast_content || ''
   ).toLowerCase();
 
   const isShort =
@@ -88,10 +97,16 @@ function isExcludedVideo(item) {
   return isShort || isLive;
 }
 
+// ==========================================
+// СОЗДАНИЕ КАРТОЧЕК
+// ==========================================
+
 function cardMarkup(item, index, isVideo = false) {
   const title = escapeHTML(item.title || 'Новое видео');
   const image = escapeHTML(safeUrl(item.image, ''));
-  const video = escapeHTML(safeUrl(item.video || item.url || '#'));
+  const video = escapeHTML(
+    safeUrl(item.video || item.url || '#')
+  );
 
   const img = image
     ? `<img src="${image}" alt="${title}" loading="lazy">`
@@ -108,6 +123,7 @@ function cardMarkup(item, index, isVideo = false) {
           ${img}
           <span class="play">▶</span>
         </a>
+
         <div class="thumb-meta">
           <h3>${title}</h3>
           <span>СМОТРЕТЬ НА YOUTUBE ↗</span>
@@ -124,6 +140,7 @@ function cardMarkup(item, index, isVideo = false) {
               data-title="${title}">
         ${img}
       </button>
+
       <div class="thumb-meta">
         <h3>${title}</h3>
         <span>ПРЕВЬЮ МАЙКСТА</span>
@@ -132,14 +149,20 @@ function cardMarkup(item, index, isVideo = false) {
   `;
 }
 
-// Галерея
+// ==========================================
+// ГАЛЕРЕЯ
+// ==========================================
+
 if (gallery) {
   gallery.innerHTML = cards
     .map((item, index) => cardMarkup(item, index))
     .join('');
 }
 
-// Загрузка обычных видео
+// ==========================================
+// ЗАГРУЗКА ВИДЕО
+// ==========================================
+
 async function loadLatestVideos() {
   if (!videoStatus || !videos) return;
 
@@ -162,15 +185,16 @@ async function loadLatestVideos() {
       throw new Error('Некорректный ответ API');
     }
 
-    // Убираем Shorts и трансляции
     const regularVideos = data.videos.filter(
       item => !isExcludedVideo(item)
     );
 
     if (regularVideos.length === 0) {
       videos.innerHTML = '';
+
       videoStatus.textContent =
         '🎮 Пока нет обычных роликов. Загляни немного позже!';
+
       return;
     }
 
@@ -193,7 +217,10 @@ async function loadLatestVideos() {
 
 loadLatestVideos();
 
-// Лайтбокс галереи
+// ==========================================
+// ЛАЙТБОКС
+// ==========================================
+
 if (gallery && lightbox && lightboxImage && lightboxTitle) {
   gallery.addEventListener('click', event => {
     const button = event.target.closest('[data-image]');
@@ -206,6 +233,8 @@ if (gallery && lightbox && lightboxImage && lightboxTitle) {
 
     lightbox.classList.add('open');
     lightbox.setAttribute('aria-hidden', 'false');
+
+    document.body.classList.add('lightbox-active');
   });
 }
 
@@ -214,6 +243,8 @@ function closeLightbox() {
 
   lightbox.classList.remove('open');
   lightbox.setAttribute('aria-hidden', 'true');
+
+  document.body.classList.remove('lightbox-active');
 }
 
 document.getElementById('lightboxClose')
@@ -223,11 +254,10 @@ lightbox?.addEventListener('click', event => {
   if (event.target === lightbox) closeLightbox();
 });
 
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeLightbox();
-});
+// ==========================================
+// МОБИЛЬНОЕ МЕНЮ
+// ==========================================
 
-// Мобильное меню
 const menuToggle = document.getElementById('menuToggle');
 const nav = document.getElementById('nav');
 
@@ -243,3 +273,18 @@ document.querySelectorAll('#nav a').forEach(link => {
     menuToggle?.setAttribute('aria-expanded', 'false');
   });
 });
+
+// ==========================================
+// ГЛОБАЛЬНАЯ КЛАВИША ESC
+// ==========================================
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    closeLightbox();
+
+    nav?.classList.remove('open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  }
+});
+
+console.log('МАЙКСТ: основной скрипт запущен');
