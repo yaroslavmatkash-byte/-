@@ -1,12 +1,10 @@
 
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from 'three';
 
 const container = document.getElementById('hero3D');
 const canvas = document.getElementById('hero3DCanvas');
 
-if (container && canvas) {
-  initHero3D();
-}
+if (container && canvas) initHero3D();
 
 function initHero3D() {
   let renderer;
@@ -19,35 +17,27 @@ function initHero3D() {
       powerPreference: 'high-performance'
     });
   } catch (error) {
-    console.warn('3D недоступно:', error);
+    console.warn('MAIXT 3D:', error);
     return;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
 
   const scene = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(
-    35,
-    container.clientWidth / container.clientHeight,
-    0.1,
-    100
-  );
-
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   camera.position.set(0, 0, 10);
 
-  // Освещение
-  scene.add(new THREE.AmbientLight(0x899cff, 1.4));
+  scene.add(new THREE.AmbientLight(0x899cff, 1.5));
 
-  const blueLight = new THREE.PointLight(0x358aff, 95, 15);
+  const blueLight = new THREE.PointLight(0x358aff, 100, 18);
   blueLight.position.set(-4, 3, 5);
   scene.add(blueLight);
 
-  const purpleLight = new THREE.PointLight(0xa34bff, 110, 15);
+  const purpleLight = new THREE.PointLight(0xa34bff, 120, 18);
   purpleLight.position.set(4, -2, 4);
   scene.add(purpleLight);
 
@@ -58,16 +48,17 @@ function initHero3D() {
   const object = new THREE.Group();
   scene.add(object);
 
-  // Контур массивной буквы М
+  // МЕТАЛЛИЧЕСКАЯ БУКВА М
+
   const shape = new THREE.Shape();
 
-  shape.moveTo(-2.0, -2.15);
-  shape.lineTo(-2.0, 2.15);
+  shape.moveTo(-2, -2.15);
+  shape.lineTo(-2, 2.15);
   shape.lineTo(-1.2, 2.15);
   shape.lineTo(0, 0.15);
   shape.lineTo(1.2, 2.15);
-  shape.lineTo(2.0, 2.15);
-  shape.lineTo(2.0, -2.15);
+  shape.lineTo(2, 2.15);
+  shape.lineTo(2, -2.15);
   shape.lineTo(1.12, -2.15);
   shape.lineTo(1.12, 0.55);
   shape.lineTo(0, -1.05);
@@ -79,15 +70,13 @@ function initHero3D() {
     depth: 0.75,
     bevelEnabled: true,
     bevelSegments: 5,
-    steps: 1,
     bevelSize: 0.13,
-    bevelThickness: 0.13,
-    curveSegments: 12
+    bevelThickness: 0.13
   });
 
   geometry.center();
 
-  const letterMaterial = new THREE.MeshPhysicalMaterial({
+  const material = new THREE.MeshPhysicalMaterial({
     color: 0x397dff,
     metalness: 0.72,
     roughness: 0.2,
@@ -95,10 +84,11 @@ function initHero3D() {
     clearcoatRoughness: 0.12
   });
 
-  const letter = new THREE.Mesh(geometry, letterMaterial);
+  const letter = new THREE.Mesh(geometry, material);
   object.add(letter);
 
-  // Лента, обвивающая букву
+  // ГОЛУБАЯ ОБВИВАЮЩАЯ ЛЕНТА
+
   const ribbonPoints = [];
 
   const turns = 2.15;
@@ -108,11 +98,11 @@ function initHero3D() {
     const t = i / count;
     const angle = t * Math.PI * 2 * turns;
 
-    const x = Math.cos(angle) * 2.55;
-    const y = (t - 0.5) * 5.3;
-    const z = Math.sin(angle) * 1.35;
-
-    ribbonPoints.push(new THREE.Vector3(x, y, z));
+    ribbonPoints.push(new THREE.Vector3(
+      Math.cos(angle) * 2.55,
+      (t - 0.5) * 5.3,
+      Math.sin(angle) * 1.35
+    ));
   }
 
   const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPoints);
@@ -134,10 +124,15 @@ function initHero3D() {
     emissiveIntensity: 0.45
   });
 
-  const ribbon = new THREE.Mesh(ribbonGeometry, ribbonMaterial);
+  const ribbon = new THREE.Mesh(
+    ribbonGeometry,
+    ribbonMaterial
+  );
+
   object.add(ribbon);
 
-  // Вторая тонкая декоративная линия
+  // ФИОЛЕТОВАЯ ДЕКОРАТИВНАЯ ЛИНИЯ
+
   const secondPoints = [];
 
   for (let i = 0; i <= 220; i++) {
@@ -153,18 +148,29 @@ function initHero3D() {
 
   const secondCurve = new THREE.CatmullRomCurve3(secondPoints);
 
+  const secondGeometry = new THREE.TubeGeometry(
+    secondCurve,
+    320,
+    0.018,
+    6,
+    false
+  );
+
   const secondRibbon = new THREE.Mesh(
-    new THREE.TubeGeometry(secondCurve, 320, 0.018, 6, false),
-    new THREE.MeshBasicMaterial({ color: 0xb48aff })
+    secondGeometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xb48aff
+    })
   );
 
   object.add(secondRibbon);
 
-  // Начальное положение
   object.rotation.x = -0.08;
   object.rotation.y = -0.25;
 
-  const reducedMotion = window.matchMedia(
+  // УПРАВЛЕНИЕ МЫШЬЮ
+
+  const reducedMotion = matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches;
 
@@ -177,8 +183,11 @@ function initHero3D() {
     container.addEventListener('pointermove', event => {
       const rect = container.getBoundingClientRect();
 
-      pointerX = ((event.clientX - rect.left) / rect.width - 0.5) * 0.5;
-      pointerY = ((event.clientY - rect.top) / rect.height - 0.5) * 0.35;
+      pointerX =
+        ((event.clientX - rect.left) / rect.width - 0.5) * 0.5;
+
+      pointerY =
+        ((event.clientY - rect.top) / rect.height - 0.5) * 0.35;
     });
 
     container.addEventListener('pointerleave', () => {
@@ -186,6 +195,8 @@ function initHero3D() {
       pointerY = 0;
     });
   }
+
+  // АДАПТАЦИЯ РАЗМЕРА
 
   function resize() {
     const width = container.clientWidth;
@@ -199,8 +210,10 @@ function initHero3D() {
     renderer.setSize(width, height);
   }
 
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(container);
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+
+  // АНИМАЦИЯ
 
   let animationId;
   let lastTime = 0;
@@ -208,22 +221,27 @@ function initHero3D() {
   function animate(time) {
     animationId = requestAnimationFrame(animate);
 
-    if (reducedMotion) {
-      renderer.render(scene, camera);
-      return;
-    }
+    const delta = Math.min(
+      (time - lastTime) / 1000,
+      0.05
+    );
 
-    const delta = Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
 
-    currentX += (pointerY - currentX) * 2.5 * delta;
-    currentY += (pointerX - currentY) * 2.5 * delta;
+    if (!reducedMotion) {
+      currentX += (pointerY - currentX) * 2.5 * delta;
+      currentY += (pointerX - currentY) * 2.5 * delta;
 
-    object.rotation.x = -0.08 + currentX;
-    object.rotation.y += delta * 0.16;
-    object.rotation.y += (currentY - object.rotation.y + 0.25) * 0.025;
+      object.rotation.x = -0.08 + currentX;
 
-    letter.rotation.z = Math.sin(time * 0.0005) * 0.025;
+      const targetY = -0.25 + currentY;
+
+      object.rotation.y +=
+        (targetY + time * 0.00016 - object.rotation.y) *
+        Math.min(delta * 2.5, 1);
+
+      letter.rotation.z = Math.sin(time * 0.0005) * 0.025;
+    }
 
     renderer.render(scene, camera);
   }
@@ -235,12 +253,16 @@ function initHero3D() {
 
   window.addEventListener('pagehide', () => {
     cancelAnimationFrame(animationId);
-    resizeObserver.disconnect();
+    observer.disconnect();
 
     geometry.dispose();
     ribbonGeometry.dispose();
-    letterMaterial.dispose();
+    secondGeometry.dispose();
+
+    material.dispose();
     ribbonMaterial.dispose();
+    secondRibbon.material.dispose();
+
     renderer.dispose();
   }, { once: true });
 }
