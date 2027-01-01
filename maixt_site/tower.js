@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// ==========================================
-// MAIXT — SPACE TOWER EXPERIENCE
-// ==========================================
+// ========================================
+// MAIXT — SPACE TOWER 2.0
+// ========================================
 
 const canvas = document.getElementById('towerCanvas');
 const intro = document.getElementById('towerIntro');
@@ -12,567 +12,399 @@ const loading = document.getElementById('towerLoading');
 const back = document.getElementById('towerBack');
 
 if (!canvas) {
-  throw new Error('MAIXT: towerCanvas не найден');
+  console.error('MAIXT: towerCanvas не найден');
+} else {
+  initTower();
 }
 
-const body = document.body;
+function initTower() {
+  const body = document.body;
 
-// ==========================================
-// НАВИГАЦИЯ
-// ==========================================
+  const destinations = {
+    videos: '#videos',
+    gallery: '#gallery',
+    news: '#news',
+    studio: '/studio.html'
+  };
 
-const destinations = {
-  videos: '#videos',
-  gallery: '#gallery',
-  news: '#news',
-  studio: '/studio.html'
-};
+  let tower = null;
+  let moving = false;
+  let progress = 0;
+  let destination = null;
+  let animationId = 0;
 
-let tower = null;
-let towerLoaded = false;
-let moving = false;
-let progress = 0;
-let destination = null;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#03040d');
 
-let startPosition = new THREE.Vector3();
-let endPosition = new THREE.Vector3();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+  camera.position.set(0, 1.5, 30);
+  camera.lookAt(0, 0, 0);
 
-// ==========================================
-// THREE.JS
-// ==========================================
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance'
+  });
 
-const scene = new THREE.Scene();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-scene.background = new THREE.Color('#02030b');
+  // ОСВЕЩЕНИЕ
 
-// Космическая атмосфера
-scene.fog = new THREE.FogExp2('#02030b', 0.003);
+  scene.add(new THREE.HemisphereLight('#dceaff', '#101126', 2));
 
-const camera = new THREE.PerspectiveCamera(
-  45,
-  1,
-  0.1,
-  500
-);
+  const sun = new THREE.DirectionalLight('#fff0d9', 4);
+  sun.position.set(-12, 18, 15);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -20;
+  sun.shadow.camera.right = 20;
+  sun.shadow.camera.top = 20;
+  sun.shadow.camera.bottom = -20;
+  scene.add(sun);
 
-camera.position.set(0, 2.5, 30);
-camera.lookAt(0, 0, 0);
+  const blueLight = new THREE.PointLight('#397bff', 90, 90);
+  blueLight.position.set(15, 5, -12);
+  scene.add(blueLight);
 
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  alpha: false,
-  powerPreference: 'high-performance'
-});
+  const purpleLight = new THREE.PointLight('#8955ff', 65, 75);
+  purpleLight.position.set(-14, -5, -15);
+  scene.add(purpleLight);
 
-renderer.setPixelRatio(
-  Math.min(window.devicePixelRatio || 1, 1.5)
-);
+  const frontLight = new THREE.PointLight('#ffffff', 45, 70);
+  frontLight.position.set(0, 10, 25);
+  scene.add(frontLight);
 
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
+  // ЗВЁЗДНОЕ ПОЛЕ
 
-// ПОЛНОСТЬЮ ОТКЛЮЧАЕМ ТЕНИ
-renderer.shadowMap.enabled = false;
+  function createStars(count, minRadius, maxRadius, size) {
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
 
-// ==========================================
-// КОСМИЧЕСКОЕ ОСВЕЩЕНИЕ
-// ==========================================
+    for (let i = 0; i < count; i++) {
+      const radius = minRadius + Math.random() * (maxRadius - minRadius);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
 
-scene.add(
-  new THREE.AmbientLight('#a9baff', 1.8)
-);
+      positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = radius * Math.cos(phi);
 
-const blueLight = new THREE.DirectionalLight(
-  '#719cff',
-  3
-);
+      const brightness = 0.65 + Math.random() * 0.35;
+      colors[i * 3] = brightness * 0.75;
+      colors[i * 3 + 1] = brightness * 0.82;
+      colors[i * 3 + 2] = brightness;
+    }
 
-blueLight.position.set(-10, 15, 12);
-scene.add(blueLight);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-const purpleLight = new THREE.PointLight(
-  '#784aff',
-  35,
-  70
-);
+    const material = new THREE.PointsMaterial({
+      size,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      sizeAttenuation: true,
+      depthWrite: false
+    });
 
-purpleLight.position.set(10, 2, -10);
-scene.add(purpleLight);
+    const points = new THREE.Points(geometry, material);
+    scene.add(points);
 
-const whiteLight = new THREE.PointLight(
-  '#ffffff',
-  18,
-  60
-);
-
-whiteLight.position.set(0, 12, 15);
-scene.add(whiteLight);
-
-// ==========================================
-// ЗВЁЗДНОЕ ПОЛЕ
-// ==========================================
-
-function createStars() {
-  const count = 4500;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-
-  for (let i = 0; i < count; i++) {
-    const radius = 45 + Math.random() * 130;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-
-    positions[i * 3] =
-      radius * Math.sin(phi) * Math.cos(theta);
-
-    positions[i * 3 + 1] =
-      radius * Math.sin(phi) * Math.sin(theta);
-
-    positions[i * 3 + 2] =
-      radius * Math.cos(phi);
-
-    const brightness = 0.55 + Math.random() * 0.45;
-
-    colors[i * 3] = brightness * 0.75;
-    colors[i * 3 + 1] = brightness * 0.82;
-    colors[i * 3 + 2] = brightness;
+    return points;
   }
 
-  const geometry = new THREE.BufferGeometry();
+  const stars = createStars(5000, 45, 170, 0.16);
+  const distantStars = createStars(500, 100, 230, 0.3);
 
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(positions, 3)
-  );
+  // НЕБОЛЬШАЯ КОСМИЧЕСКАЯ ТУМАННОСТЬ
 
-  geometry.setAttribute(
-    'color',
-    new THREE.BufferAttribute(colors, 3)
-  );
-
-  const material = new THREE.PointsMaterial({
-    size: 0.18,
-    vertexColors: true,
+  const nebulaMaterial = new THREE.MeshBasicMaterial({
+    color: '#243c9b',
     transparent: true,
-    opacity: 0.9,
-    sizeAttenuation: true,
+    opacity: 0.10,
+    side: THREE.DoubleSide,
     depthWrite: false
   });
 
-  const stars = new THREE.Points(geometry, material);
-
-  scene.add(stars);
-
-  return stars;
-}
-
-const stars = createStars();
-
-// Дополнительные крупные звёзды
-function createDistantStars() {
-  const count = 350;
-  const positions = [];
-
-  for (let i = 0; i < count; i++) {
-    const radius = 65 + Math.random() * 100;
-
-    positions.push(
-      (Math.random() - 0.5) * radius * 2,
-      (Math.random() - 0.5) * radius * 2,
-      (Math.random() - 0.5) * radius * 2
-    );
-  }
-
-  const geometry = new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(positions, 3)
+  const nebula = new THREE.Mesh(
+    new THREE.SphereGeometry(100, 32, 24),
+    nebulaMaterial
   );
 
-  const material = new THREE.PointsMaterial({
-    color: '#ffffff',
-    size: 0.32,
-    transparent: true,
-    opacity: 0.75,
-    sizeAttenuation: true
-  });
+  nebula.scale.set(1.7, 0.8, 0.45);
+  nebula.position.set(-45, 15, -100);
+  scene.add(nebula);
 
-  const points = new THREE.Points(geometry, material);
+  // ЗАГРУЗКА МОДЕЛИ
 
-  scene.add(points);
+  function setLoading(message, visible = true) {
+    if (!loading) return;
 
-  return points;
-}
+    const label = loading.querySelector('strong');
+    if (label) label.textContent = message;
 
-const distantStars = createDistantStars();
-
-// ==========================================
-// ЗАГРУЗКА БАШНИ
-// ==========================================
-
-const loader = new GLTFLoader();
-
-function setLoading(message, visible = true) {
-  if (!loading) return;
-
-  const label = loading.querySelector('strong');
-
-  if (label) {
-    label.textContent = message;
+    loading.classList.toggle('active', visible);
   }
 
-  loading.classList.toggle('active', visible);
-}
+  setLoading('ЗАГРУЖАЕМ ПИЗАНСКУЮ БАШНЮ...', true);
 
-setLoading('ЗАГРУЖАЕМ КОСМИЧЕСКУЮ БАШНЮ...', true);
+  const loader = new GLTFLoader();
 
-loader.load(
-  '/assets/pisa-tower.glb',
+  loader.load(
+    '/assets/pisa-tower.glb',
 
-  (gltf) => {
-    tower = gltf.scene;
+    (gltf) => {
+      tower = gltf.scene;
 
-    const box = new THREE.Box3().setFromObject(tower);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
+      const bounds = new THREE.Box3().setFromObject(tower);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
 
-    if (!size.y || !Number.isFinite(size.y)) {
-      console.error('MAIXT: неправильные размеры модели');
+      if (!Number.isFinite(size.y) || size.y <= 0) {
+        console.error('MAIXT: неверные размеры GLB');
+        tower = null;
+        setLoading('ОШИБКА МОДЕЛИ БАШНИ', true);
+        return;
+      }
+
+      tower.position.sub(center);
+
+      const scale = 13 / size.y;
+      tower.scale.setScalar(scale);
+
+      tower.position.y = 0;
+
+      tower.traverse((object) => {
+        if (!object.isMesh) return;
+
+        object.castShadow = true;
+        object.receiveShadow = true;
+
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+
+        materials.forEach((material) => {
+          if (!material) return;
+
+          if (material.isMeshStandardMaterial ||
+              material.isMeshPhysicalMaterial) {
+            material.envMapIntensity = 1.1;
+            material.needsUpdate = true;
+          }
+        });
+      });
+
+      scene.add(tower);
+
+      towerLoaded();
+      console.log('MAIXT: башня загружена', size);
+    },
+
+    (event) => {
+      if (event.total > 0) {
+        const percent = Math.round(event.loaded / event.total * 100);
+        setLoading(`ЗАГРУЗКА БАШНИ ${percent}%`);
+      }
+    },
+
+    (error) => {
+      console.error('MAIXT: ошибка загрузки GLB', error);
       tower = null;
-      setLoading('ОШИБКА МОДЕЛИ', true);
+      setLoading('БАШНЯ НЕ ЗАГРУЗИЛАСЬ', true);
+    }
+  );
+
+  function towerLoaded() {
+    setLoading('', false);
+    camera.position.set(0, 1.5, 30);
+    camera.lookAt(0, 0, 0);
+  }
+
+  // ПЕРЕХОДЫ
+
+  function ease(t) {
+    return t < 0.5
+      ? 4 * t * t * t
+      : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function travel(name) {
+    if (moving) return;
+
+    if (!destinations[name]) return;
+
+    destination = name;
+
+    if (name === 'studio') {
+      window.location.href = '/studio.html';
       return;
     }
 
-    // Центрируем модель
-    tower.position.sub(center);
+    intro?.classList.add('leaving');
+    back?.classList.add('visible');
 
-    // Масштабируем
-    const scale = 12 / size.y;
-    tower.scale.setScalar(scale);
+    if (!tower) {
+      finishTravel();
+      return;
+    }
 
-    // Устанавливаем в центр космоса
-    tower.position.y = 0;
+    moving = true;
+    progress = 0;
+    setLoading('ПЕРЕМЕЩЕНИЕ...', true);
+    body.classList.add('tower-transitioning');
+  }
 
-    // Никаких теней на модели
-    tower.traverse((object) => {
-      if (!object.isMesh) return;
-
-      object.castShadow = false;
-      object.receiveShadow = false;
-
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material];
-
-      materials.forEach((material) => {
-        material.needsUpdate = true;
-      });
+  document.querySelectorAll('.tower-menu [data-floor]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      travel(button.dataset.floor);
     });
+  });
 
-    scene.add(tower);
-
-    towerLoaded = true;
-
+  function finishTravel() {
+    moving = false;
     setLoading('', false);
 
-    camera.position.set(0, 2.5, 30);
-    camera.lookAt(0, 0, 0);
+    const selector = destinations[destination];
+    const section = document.querySelector(selector);
 
-    console.log('MAIXT: космическая башня загружена', size);
-  },
-
-  (event) => {
-    if (event.total > 0) {
-      const percent = Math.round(
-        event.loaded / event.total * 100
-      );
-
-      setLoading(`ЗАГРУЗКА ${percent}%`);
+    if (!section) {
+      console.error('MAIXT: раздел не найден:', selector);
+      returnHome();
+      return;
     }
-  },
 
-  (error) => {
-    console.error('MAIXT: ошибка загрузки модели', error);
-
-    tower = null;
-    towerLoaded = false;
-
-    setLoading('МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ', true);
-  }
-);
-
-// ==========================================
-// ПЕРЕХОДЫ
-// ==========================================
-
-function easeInOut(t) {
-  return t < 0.5
-    ? 4 * t * t * t
-    : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-function travel(name) {
-  if (moving) return;
-
-  const target = destinations[name];
-
-  if (!target) return;
-
-  destination = name;
-
-  // Если модели нет — всё равно открываем раздел
-  if (!towerLoaded || !tower) {
-    finishTravel();
-    return;
-  }
-
-  moving = true;
-  progress = 0;
-
-  startPosition.copy(camera.position);
-
-  // Камера резко приближается к башне
-  endPosition.set(0, 0.5, 9);
-
-  intro?.classList.add('leaving');
-
-  body.classList.add('tower-transitioning');
-
-  back?.classList.add('visible');
-
-  setLoading('ПЕРЕХОД НА СЛЕДУЮЩИЙ ЭТАЖ...', true);
-}
-
-// ==========================================
-// КНОПКИ ЭТАЖЕЙ
-// ==========================================
-
-document.querySelectorAll('.tower-menu [data-floor]').forEach((button) => {
-  button.addEventListener('click', (event) => {
-    event.preventDefault();
-
-    travel(button.dataset.floor);
-  });
-});
-
-// ==========================================
-// ЗАВЕРШЕНИЕ ПЕРЕХОДА
-// ==========================================
-
-function finishTravel() {
-  moving = false;
-
-  setLoading('', false);
-
-  if (destination === 'studio') {
-    window.location.href = '/studio.html';
-    return;
-  }
-
-  const selector = destinations[destination];
-  const section = selector
-    ? document.querySelector(selector)
-    : null;
-
-  if (section) {
-    document.querySelectorAll('.tower-active').forEach((element) => {
-      element.classList.remove('tower-active');
+    document.querySelectorAll('.tower-active').forEach((item) => {
+      item.classList.remove('tower-active');
     });
 
     section.classList.add('tower-active');
 
     body.dataset.floor = destination;
-
     body.classList.add('tower-section-open');
-
-    canvas.style.opacity = '0';
-    canvas.style.pointerEvents = 'none';
-
-    back?.classList.add('visible');
-  } else {
-    console.error('MAIXT: раздел не найден', selector);
-    returnHome();
-  }
-
-  body.classList.remove('tower-transitioning');
-
-  canvas.style.filter = 'none';
-  canvas.style.transform = 'none';
-
-  camera.rotation.set(0, 0, 0);
-  camera.position.set(0, 2.5, 30);
-  camera.lookAt(0, 0, 0);
-
-  destination = null;
-}
-
-// ==========================================
-// ВОЗВРАЩЕНИЕ НА ГЛАВНУЮ
-// ==========================================
-
-function returnHome() {
-  if (moving) return;
-
-  const activeSection = document.querySelector('.tower-active');
-
-  if (!activeSection) {
-    body.dataset.floor = 'home';
-    back?.classList.remove('visible');
-    return;
-  }
-
-  // Короткий эффект вращения при возвращении
-  body.classList.add('tower-transitioning');
-
-  canvas.style.opacity = '1';
-  canvas.style.pointerEvents = 'auto';
-
-  canvas.style.filter = 'blur(10px)';
-  canvas.style.transform = 'scale(1.08)';
-
-  setTimeout(() => {
-    document.querySelectorAll('.tower-active').forEach((element) => {
-      element.classList.remove('tower-active');
-    });
-
-    body.classList.remove(
-      'tower-section-open',
-      'tower-transitioning'
-    );
-
-    body.dataset.floor = 'home';
-
-    intro?.classList.remove('leaving');
-
-    back?.classList.remove('visible');
-
-    camera.position.set(0, 2.5, 30);
-    camera.rotation.set(0, 0, 0);
-    camera.lookAt(0, 0, 0);
+    body.classList.remove('tower-transitioning');
 
     canvas.style.filter = 'none';
     canvas.style.transform = 'none';
+    canvas.style.opacity = '0';
 
-  }, 420);
-}
-
-back?.addEventListener('click', returnHome);
-
-// ==========================================
-// АНИМАЦИЯ
-// ==========================================
-
-const clock = new THREE.Clock();
-
-function animate() {
-  requestAnimationFrame(animate);
-
-  const delta = Math.min(clock.getDelta(), 0.04);
-  const elapsed = clock.elapsedTime;
-
-  // Медленно вращаем звёздное поле
-  stars.rotation.y = elapsed * 0.008;
-  stars.rotation.x = Math.sin(elapsed * 0.04) * 0.025;
-
-  distantStars.rotation.y = -elapsed * 0.004;
-
-  // Башня свободно парит в космосе
-  if (tower && !moving) {
-    tower.rotation.y = Math.sin(elapsed * 0.15) * 0.08;
-
-    tower.position.y =
-      Math.sin(elapsed * 0.65) * 0.28;
+    destination = null;
   }
 
-  // ========================================
-  // КРУТЯЩИЙСЯ ПЕРЕХОД С MOTION BLUR
-  // ========================================
+  // ВОЗВРАЩЕНИЕ
 
-  if (moving) {
-    progress = Math.min(
-      progress + delta / 1.35,
-      1
-    );
+  function returnHome() {
+    if (moving) return;
 
-    const t = easeInOut(progress);
+    body.classList.add('tower-transitioning');
 
-    // Приближение камеры
-    camera.position.lerpVectors(
-      startPosition,
-      endPosition,
-      t
-    );
+    canvas.style.opacity = '1';
+    canvas.style.filter = 'blur(12px)';
+    canvas.style.transform = 'scale(1.12) rotate(-3deg)';
 
-    // Вращение вокруг башни
-    const rotation = t * Math.PI * 4.5;
+    setTimeout(() => {
+      document.querySelectorAll('.tower-active').forEach((item) => {
+        item.classList.remove('tower-active');
+      });
 
-    const orbitRadius = THREE.MathUtils.lerp(
-      30,
-      9,
-      t
-    );
+      body.classList.remove('tower-section-open', 'tower-transitioning');
+      body.dataset.floor = 'home';
 
-    camera.position.x =
-      Math.sin(rotation) * orbitRadius;
+      intro?.classList.remove('leaving');
+      back?.classList.remove('visible');
 
-    camera.position.z =
-      Math.cos(rotation) * orbitRadius;
+      camera.position.set(0, 1.5, 30);
+      camera.lookAt(0, 0, 0);
 
-    camera.position.y =
-      THREE.MathUtils.lerp(
-        2.5,
-        0.5,
-        t
-      ) + Math.sin(rotation * 0.5) * 1.4;
+      canvas.style.filter = 'none';
+      canvas.style.transform = 'none';
+      canvas.style.opacity = '1';
+    }, 420);
+  }
 
-    camera.lookAt(0, 0, 0);
+  back?.addEventListener('click', returnHome);
 
-    // Вращение самого изображения
-    camera.rotateZ(
-      Math.sin(t * Math.PI) * 0.65
-    );
+  // АНИМАЦИЯ
 
-    // Размытие движения
-    const blur = Math.sin(t * Math.PI) * 9;
+  const clock = new THREE.Clock();
 
-    canvas.style.filter = `blur(${blur}px)`;
+  function animate() {
+    animationId = requestAnimationFrame(animate);
 
-    // Лёгкое увеличение изображения
-    const zoom = 1 + Math.sin(t * Math.PI) * 0.12;
+    const delta = Math.min(clock.getDelta(), 0.04);
+    const elapsed = clock.elapsedTime;
 
-    canvas.style.transform = `scale(${zoom})`;
+    stars.rotation.y = elapsed * 0.008;
+    stars.rotation.x = Math.sin(elapsed * 0.04) * 0.02;
+    distantStars.rotation.y = -elapsed * 0.003;
 
-    // Вспышка в середине перехода
-    if (progress >= 1) {
-      finishTravel();
+    if (tower && !moving) {
+      tower.rotation.y = Math.sin(elapsed * 0.16) * 0.09;
+      tower.position.y = Math.sin(elapsed * 0.55) * 0.18;
     }
+
+    if (moving) {
+      progress = Math.min(progress + delta / 1.5, 1);
+
+      const t = ease(progress);
+      const spin = t * Math.PI * 3.5;
+      const radius = THREE.MathUtils.lerp(30, 11, t);
+
+      camera.position.set(
+        Math.sin(spin) * radius,
+        THREE.MathUtils.lerp(1.5, 0.5, t) + Math.sin(spin) * 0.8,
+        Math.cos(spin) * radius
+      );
+
+      camera.lookAt(0, 0, 0);
+      camera.rotateZ(Math.sin(t * Math.PI) * 0.45);
+
+      const blur = Math.sin(t * Math.PI) * 7;
+      const zoom = 1 + Math.sin(t * Math.PI) * 0.16;
+
+      canvas.style.filter = `blur(${blur}px)`;
+      canvas.style.transform = `scale(${zoom})`;
+
+      if (progress >= 1) finishTravel();
+    }
+
+    renderer.render(scene, camera);
   }
 
-  renderer.render(scene, camera);
+  // АДАПТИВНОСТЬ
+
+  function resize() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (!width || !height) return;
+
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+
+  window.addEventListener('resize', resize);
+
+  window.addEventListener('pagehide', () => {
+    cancelAnimationFrame(animationId);
+    observer.disconnect();
+    renderer.dispose();
+  }, { once: true });
+
+  resize();
+  animate();
+
+  console.log('MAIXT SPACE TOWER 2.0: запущена');
 }
-
-// ==========================================
-// RESIZE
-// ==========================================
-
-function resize() {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-
-  if (!width || !height) return;
-
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(width, height, false);
-}
-
-window.addEventListener('resize', resize);
-
-resize();
-animate();
-
-console.log('MAIXT SPACE TOWER: система запущена');
